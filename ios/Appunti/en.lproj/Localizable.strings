@@ -108,7 +108,7 @@
 "version" = "Version %@";
 "privacy_policy" = "Privacy Policy";
 "source_code" = "Source Code";
-"support" = "Report a Problem";
+"support" = "Report a Problem on GitHub";
 "about_model" = "Speech Model";
 "model_attribution" = "Speech recognition: Parakeet TDT 0.6B v3 by NVIDIA, licensed under CC BY 4.0, converted to ONNX (int8) by the sherpa-onnx project.";
 "about_licenses" = "Open-Source Licenses";
@@ -125,3 +125,4 @@
 "lic_ort_notices_name" = "ONNX Runtime third-party notices";
 "lic_ort_notices" = "protobuf, abseil and other components";
 "lic_silero" = "MIT License · Silero Team";
+"contact" = "Contact Us (staff@512b.it)";

@@ -47,8 +47,9 @@ files can be deleted from the file manager or the Files app.
   (about 670 MB) once. On iOS it asks before downloading. The files are served
   from the developer's download server, hosted on Cubbit cloud object storage.
   Like any web server, it receives your IP address and the names of the files
-  requested; no personal data or recordings are sent. The developer does not use
-  this information to identify or track anyone.
+  requested; no personal data or recordings are sent. The developer does not
+  keep logs of these downloads and does not use this information to identify or
+  track anyone.
 - **Optional AI features (Android only, off by default).** If you configure an
   AI server in Settings (endpoint, API key, model), the transcript of the
   lecture you choose is sent to **that server** when you ask for a summary or a
@@ -66,7 +67,8 @@ Appunti is not directed at children under 13.
 ## Changes and contact
 
 Changes to this policy are published at this address and in the app's source
-repository. For questions, open an issue at
+repository. For questions about privacy, write to <privacy@512b.it>. For other
+questions or to report a problem, write to <staff@512b.it> or open an issue at
 <https://github.com/DangerBlack/appunti/issues>.
 
 ---
@@ -122,8 +124,8 @@ eliminare dal file manager o dall'app File.
   file arrivano dal server di download dello sviluppatore, ospitato sullo
   storage cloud di Cubbit. Come ogni server web, riceve il tuo indirizzo IP e i
   nomi dei file richiesti; non vengono inviati dati personali né registrazioni.
-  Lo sviluppatore non usa queste informazioni per identificare o tracciare
-  nessuno.
+  Lo sviluppatore non conserva registri di questi download e non usa queste
+  informazioni per identificare o tracciare nessuno.
 - **Funzioni AI facoltative (solo Android, disattivate di default).** Se
   configuri un server AI nelle Impostazioni (indirizzo, chiave API, modello), la
   trascrizione della lezione scelta viene inviata **a quel server** quando chiedi
@@ -142,5 +144,7 @@ Appunti non è rivolta a bambini sotto i 13 anni.
 ## Modifiche e contatti
 
 Le modifiche a questa informativa sono pubblicate a questo indirizzo e nel
-repository del codice sorgente. Per domande apri una segnalazione su
+repository del codice sorgente. Per domande sulla privacy scrivi a
+<privacy@512b.it>. Per altre domande o per segnalare un problema scrivi a
+<staff@512b.it> oppure apri una segnalazione su
 <https://github.com/DangerBlack/appunti/issues>.

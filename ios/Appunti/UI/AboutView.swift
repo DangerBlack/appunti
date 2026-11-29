@@ -8,6 +8,7 @@ struct AboutView: View {
     static let privacyURL = URL(string: "https://github.com/DangerBlack/appunti/blob/main/docs/PRIVACY.md")!
     static let sourceURL = URL(string: "https://github.com/DangerBlack/appunti")!
     static let supportURL = URL(string: "https://github.com/DangerBlack/appunti/issues")!
+    static let contactURL = URL(string: "mailto:staff@512b.it")!
 
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -39,6 +40,7 @@ struct AboutView: View {
                 Section {
                     Link(destination: Self.privacyURL) { Label("privacy_policy", systemImage: "hand.raised") }
                     Link(destination: Self.sourceURL) { Label("source_code", systemImage: "chevron.left.forwardslash.chevron.right") }
+                    Link(destination: Self.contactURL) { Label("contact", systemImage: "envelope") }
                     Link(destination: Self.supportURL) { Label("support", systemImage: "questionmark.bubble") }
                 }
                 Section {
