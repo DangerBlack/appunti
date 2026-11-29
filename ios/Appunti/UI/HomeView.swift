@@ -62,6 +62,7 @@ struct HomeView: View {
                 Section {
                     ForEach(store.lectures) { l in
                         NavigationLink(value: l.id) { LectureRow(lecture: l, live: tr.state.lectureId == l.id ? tr.state : nil) }
+                            .accessibilityIdentifier("lecture-\(l.id)")
                     }
                 }
             }

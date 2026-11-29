@@ -61,11 +61,24 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.appunti.app.tests
         GENERATE_INFOPLIST_FILE: YES
+  AppuntiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppuntiUITests
+    dependencies:
+      - target: Appunti
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.appunti.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Appunti
 schemes:
   Appunti:
     build:
       targets:
         Appunti: all
         AppuntiTests: [test]
+        AppuntiUITests: [test]
     test:
-      targets: [AppuntiTests]
+      targets: [AppuntiTests, AppuntiUITests]

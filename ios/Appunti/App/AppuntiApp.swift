@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Unit tests run inside the app: don't start the 650 MB download there.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return true }
+        #if DEBUG
+        if DemoData.active { DemoData.install(); return true }
+        #endif
         Recovery.run()
         ModelStore.shared.ensure()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }

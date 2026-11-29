@@ -78,9 +78,44 @@ jobs:
           export TEST_RUNNER_SPEECH_EXPECTED="$SPEECH_EXPECTED"
           cd ios
           set -o pipefail
+          echo "SIM=$sim" >> "$GITHUB_ENV"
           xcodebuild test -project Appunti.xcodeproj -scheme Appunti -destination "id=$sim" \
-            CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Appunti|Test Case|TRANSCRIPT|\*\*" || true
+            -only-testing:AppuntiTests CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Appunti|Test Case|TRANSCRIPT|\*\*" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/test.log"
+
+      - name: Screenshots (Italian and English, light and dark)
+        run: |
+          cd ios
+          xcrun simctl boot "$SIM" 2>/dev/null || true
+          xcodebuild build-for-testing -project Appunti.xcodeproj -scheme Appunti -destination "id=$SIM" \
+            CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\*" || true
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          for lang in it en; do
+            for look in light dark; do
+              xcrun simctl ui "$SIM" appearance $look
+              rb="$RUNNER_TEMP/ui-$lang-$look.xcresult"
+              TEST_RUNNER_SCREEN_LANG=$lang xcodebuild test-without-building -project Appunti.xcodeproj -scheme Appunti \
+                -destination "id=$SIM" -only-testing:AppuntiUITests -resultBundlePath "$rb" CODE_SIGNING_ALLOWED=NO \
+                | grep -E "error:|Test Case|\*\*" || true
+              out="$RUNNER_TEMP/att-$lang-$look"
+              xcrun xcresulttool export attachments --path "$rb" --output-path "$out"
+              python3 - "$out" "$RUNNER_TEMP/screenshots" "$lang-$look" <<'PY'
+          import json, shutil, sys, os
+          src, dst, tag = sys.argv[1:]
+          for test in json.load(open(os.path.join(src, "manifest.json"))):
+              for a in test["attachments"]:
+                  name = a["suggestedHumanReadableName"].split("_")[0]
+                  shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, f"{tag}-{name}.png"))
+          PY
+            done
+          done
+          ls "$RUNNER_TEMP/screenshots"
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: ${{ runner.temp }}/screenshots
 
       - name: Build for iPhone (unsigned)
         run: |

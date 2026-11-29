@@ -73,8 +73,15 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
     /// Call at startup and when the app returns to the foreground: downloads if needed. Idempotent.
     func ensure() {
+        if demo { return }
         queue.async { self.start() }
     }
+
+    #if DEBUG
+    /// Screenshots (DemoData): show a state without downloading anything.
+    func demoState(_ s: State) { demo = true; state = s }
+    #endif
+    private var demo = false
 
     func useMobileData() {
         queue.async {

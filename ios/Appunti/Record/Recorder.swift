@@ -77,6 +77,11 @@ final class Recorder: ObservableObject {
         state = State(finishedId: id)
     }
 
+    #if DEBUG
+    /// Screenshots (DemoData): a recording in progress, without using the microphone.
+    func demoRecording(elapsedMs: Int64) { state = State(active: true, lectureId: nil, elapsedMs: elapsedMs, level: 0.2) }
+    #endif
+
     func consumeFinished() { state.finishedId = nil; state.error = nil }
 
     /// Ends a recording: the audio goes to Documents and the lecture is ready to transcribe.
