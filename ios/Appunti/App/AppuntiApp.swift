@@ -1,0 +1,69 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct AppuntiApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(LectureStore.shared)
+                .environmentObject(ModelStore.shared)
+                .environmentObject(Recorder.shared)
+                .environmentObject(TranscriptionController.shared)
+                .preferredColorScheme(.dark)
+                .tint(.appRed)
+        }
+        .onChange(of: phase) { _, p in
+            // If a download failed, retry as soon as the app returns to the foreground
+            if p == .active && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                ModelStore.shared.ensure()
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // Unit tests run inside the app: don't start the 650 MB download there.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return true }
+        Recovery.run()
+        ModelStore.shared.ensure()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        return true
+    }
+
+    /// iOS relaunched the app because the model download finished in the background.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        ModelStore.shared.backgroundCompletion = completionHandler
+        ModelStore.shared.ensure()
+    }
+}
+
+/// At launch no recording or transcription can really be in progress: if the store says
+/// otherwise, the app was killed (battery, crash…). Keep the audio recorded so far and
+/// mark the transcription as to be resumed.
+enum Recovery {
+    static func run() {
+        let store = LectureStore.shared
+        for l in store.lectures {
+            switch l.status {
+            case .recording:
+                Recorder.finalize(l.id, durationMs: 0)
+                store.update(l.id) { $0.error = NSLocalizedString("recovery_interrupted", comment: "") }
+            case .transcribing:
+                store.update(l.id) { $0.status = .recorded }
+            default:
+                break
+            }
+        }
+    }
+}
+
+extension Color {
+    static let appRed = Color(red: 0xD3 / 255, green: 0x2F / 255, blue: 0x2F / 255)
+}

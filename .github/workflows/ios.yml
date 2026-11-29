@@ -1,0 +1,100 @@
+name: iOS
+
+# Builds the iOS app (unsigned) and runs its tests on the simulator, including a real
+# transcription of a short sentence spoken by macOS `say`. Signing and TestFlight come later.
+on:
+  push:
+    paths: ["ios/**", "shared/**", "scripts/fetch-ios-deps.sh", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "shared/**", "scripts/fetch-ios-deps.sh", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Cache sherpa-onnx for iOS
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Frameworks
+            ios/Appunti/Sherpa
+          key: ios-deps-${{ hashFiles('scripts/fetch-ios-deps.sh') }}
+
+      - name: Build sherpa-onnx for iOS (first run only, ~20 min)
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          command -v wget >/dev/null || brew install wget
+          scripts/fetch-ios-deps.sh
+
+      - name: Cache speech model
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: ~/appunti-models
+          key: model-${{ hashFiles('shared/models.json') }}
+
+      - name: Download speech model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          base=$(python3 -c 'import json;print(json.load(open("shared/models.json"))["baseUrl"])')
+          python3 -c 'import json
+          for f in json.load(open("shared/models.json"))["files"]: print(f["path"], f["sha256"])' |
+          while read -r path sha; do
+            mkdir -p "$(dirname ~/appunti-models/$path)"
+            curl -fsSL --retry 3 -o ~/appunti-models/$path "$base/$path"
+            echo "$sha  $HOME/appunti-models/$path" | shasum -a 256 -c -
+          done
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Speech sample
+        run: |
+          if say -v '?' | grep -q '^Alice '; then
+            say -v Alice -o "$RUNNER_TEMP/speech.aiff" "Buongiorno a tutti. Oggi parliamo di limiti e di derivate."
+            echo "SPEECH_EXPECTED=limiti,derivate" >> "$GITHUB_ENV"
+          else
+            say -o "$RUNNER_TEMP/speech.aiff" "Good morning everyone. Today we talk about limits and derivatives."
+            echo "SPEECH_EXPECTED=limits,derivatives" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test on the simulator
+        run: |
+          sim=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
+          export TEST_RUNNER_MODEL_DIR="$HOME/appunti-models"
+          export TEST_RUNNER_SPEECH_FILE="$RUNNER_TEMP/speech.aiff"
+          export TEST_RUNNER_SPEECH_EXPECTED="$SPEECH_EXPECTED"
+          cd ios
+          set -o pipefail
+          xcodebuild test -project Appunti.xcodeproj -scheme Appunti -destination "id=$sim" \
+            CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Appunti|Test Case|TRANSCRIPT|\*\*" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/test.log"
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild build -project Appunti.xcodeproj -scheme Appunti -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\*" || true
+          test -d ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/Appunti.app
+          du -sh ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/Appunti.app
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-log
+          path: ${{ runner.temp }}/test.log
+          if-no-files-found: ignore
