@@ -8,4 +8,4 @@ local.properties
 *.jks
 *.keystore
 # Downloaded by scripts/fetch-deps.sh
-app/libs/*.aar
+android/app/libs/*.aar
