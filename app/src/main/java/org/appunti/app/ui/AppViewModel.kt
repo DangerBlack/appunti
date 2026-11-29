@@ -27,6 +27,7 @@ import org.appunti.app.data.Exporter
 import org.appunti.app.data.Lecture
 import org.appunti.app.data.Lectures
 import org.appunti.app.data.Paragraph
+import org.appunti.app.data.Restore
 import org.appunti.app.data.Search
 import org.appunti.app.data.Status
 import org.appunti.app.data.Transcript
@@ -266,6 +267,21 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     suspend fun paragraphs(id: String): List<Paragraph> = withContext(Dispatchers.IO) {
         val dir = Lectures.dir(id)
         Transcript.paragraphs(Transcript.readSegments(dir), Transcript.readEdits(dir))
+    }
+
+    /** Rebuilds lectures from a folder picked by the user (Documents/Appunti after a reinstall). */
+    fun restore(tree: Uri) {
+        busy = app.getString(R.string.restoring)
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Restore.run(app, tree) }.getOrElse { Restore.Result(0, 1) } }
+            busy = null
+            val res = app.resources
+            message = listOfNotNull(
+                if (r.restored > 0) res.getQuantityString(R.plurals.restore_done, r.restored, r.restored) else null,
+                if (r.failed > 0) res.getQuantityString(R.plurals.restore_failed, r.failed, r.failed) else null,
+            ).joinToString("\n").ifEmpty { app.getString(R.string.restore_none) }
+            screen = Screen.Home
+        }
     }
 
     /** Imports audio recorded with another app ("Import" button or "Share"). */

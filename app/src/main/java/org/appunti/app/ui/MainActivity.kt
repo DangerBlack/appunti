@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import org.appunti.app.R
+import org.appunti.app.data.Restore
 import org.appunti.app.record.RecorderService
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +36,10 @@ class MainActivity : ComponentActivity() {
 
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { vm.import(it) }
+    }
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { vm.restore(it) }
     }
 
     private fun record() {
@@ -68,10 +73,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 when (val s = vm.screen) {
-                    Screen.Home -> HomeScreen(vm, onRecord = ::record, onImport = { pickAudio.launch(arrayOf("audio/*")) })
+                    Screen.Home -> HomeScreen(vm, onRecord = ::record, onImport = { pickAudio.launch(arrayOf("audio/*")) }, onRestore = { pickFolder.launch(Restore.initialUri) })
                     Screen.Recording -> RecordScreen(vm)
                     is Screen.Detail -> LectureScreen(vm, s.id)
-                    Screen.Settings -> SettingsScreen(vm)
+                    Screen.Settings -> SettingsScreen(vm, onRestore = { pickFolder.launch(Restore.initialUri) })
                     is Screen.AiDoc -> AiDocScreen(vm, s.id, s.kind)
                 }
 

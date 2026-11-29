@@ -61,7 +61,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HomeScreen(vm: AppViewModel, onRecord: () -> Unit, onImport: () -> Unit) {
+fun HomeScreen(vm: AppViewModel, onRecord: () -> Unit, onImport: () -> Unit, onRestore: () -> Unit) {
     val lectures by vm.lectures.collectAsState()
     val rec by vm.rec.collectAsState()
     val tr by vm.tr.collectAsState()
@@ -110,6 +110,9 @@ fun HomeScreen(vm: AppViewModel, onRecord: () -> Unit, onImport: () -> Unit) {
                 }
                 TextButton(onClick = onImport, modifier = Modifier.padding(top = 8.dp)) {
                     Text(stringResource(R.string.import_button), fontSize = 16.sp)
+                }
+                if (lectures.isEmpty()) TextButton(onClick = onRestore) {
+                    Text(stringResource(R.string.home_restore), fontSize = 14.sp, color = Color.Gray)
                 }
             }
         }

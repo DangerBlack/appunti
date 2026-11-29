@@ -172,4 +172,18 @@
     <string name="model_wait_wifi">Waiting for Wi-Fi: the download will start by itself.</string>
     <string name="model_use_data">Download now with mobile data (%1$s)</string>
     <string name="privacy_policy">Privacy policy</string>
+    <string name="restore_title">Recover lectures</string>
+    <string name="restore_intro">Reinstalled the app? Lectures saved in Documents/Appunti can be brought back with their audio, transcripts and AI documents. Pick the Appunti folder and tap \"Use this folder\".</string>
+    <string name="restore_button">Choose the Appunti folder</string>
+    <string name="home_restore">Reinstalled the app? Recover your lectures</string>
+    <string name="restoring">Recovering lectures…</string>
+    <string name="restore_none">There are no lectures to recover in this folder.</string>
+    <plurals name="restore_done">
+        <item quantity="one">1 lecture recovered.</item>
+        <item quantity="other">%d lectures recovered.</item>
+    </plurals>
+    <plurals name="restore_failed">
+        <item quantity="one">1 lecture could not be recovered.</item>
+        <item quantity="other">%d lectures could not be recovered.</item>
+    </plurals>
 </resources>

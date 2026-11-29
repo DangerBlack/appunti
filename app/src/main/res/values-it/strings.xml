@@ -171,4 +171,18 @@
     <string name="model_wait_wifi">In attesa del Wi-Fi: il download partirà da solo.</string>
     <string name="model_use_data">Scarica ora con i dati mobili (%1$s)</string>
     <string name="privacy_policy">Informativa sulla privacy</string>
+    <string name="restore_title">Recupera lezioni</string>
+    <string name="restore_intro">Hai reinstallato l\'app? Le lezioni salvate in Documenti/Appunti si possono recuperare, con audio, trascrizioni e documenti AI. Scegli la cartella Appunti e tocca \"Usa questa cartella\".</string>
+    <string name="restore_button">Scegli la cartella Appunti</string>
+    <string name="home_restore">Hai reinstallato l\'app? Recupera le lezioni</string>
+    <string name="restoring">Recupero le lezioni…</string>
+    <string name="restore_none">In questa cartella non ci sono lezioni da recuperare.</string>
+    <plurals name="restore_done">
+        <item quantity="one">1 lezione recuperata.</item>
+        <item quantity="other">%d lezioni recuperate.</item>
+    </plurals>
+    <plurals name="restore_failed">
+        <item quantity="one">1 lezione non è stata recuperata.</item>
+        <item quantity="other">%d lezioni non sono state recuperate.</item>
+    </plurals>
 </resources>

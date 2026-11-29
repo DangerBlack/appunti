@@ -1,0 +1,1 @@
+New "Recover lectures" (Settings, or the link on the empty home screen): after reinstalling the app, brings back the lectures in Documents/Appunti with audio, transcripts and AI documents.

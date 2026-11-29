@@ -93,6 +93,8 @@ object Exporter {
     }
 
     /** Creates (or overwrites, if one with the same name exists) a file in Documents/Appunti/<lecture>/. */
+    fun writeFile(context: Context, l: Lecture, display: String, input: InputStream): Uri? = write(context, l, display, input)
+
     private fun write(context: Context, l: Lecture, display: String, input: InputStream): Uri? {
         val resolver = context.contentResolver
         val rel = relPath(l)

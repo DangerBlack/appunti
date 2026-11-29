@@ -47,7 +47,7 @@ import org.appunti.app.R
 import org.appunti.app.ai.AiConfig
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, onRestore: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var endpoint by remember { mutableStateOf(vm.aiConfig.endpoint) }
@@ -128,6 +128,10 @@ fun SettingsScreen(vm: AppViewModel) {
                     vm.saveAiConfig(AiConfig("", "", ""))
                 }) { Text(stringResource(R.string.ai_clear), color = Color(0xFFEF9A9A)) }
             }
+
+            Text(stringResource(R.string.restore_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+            Text(stringResource(R.string.restore_intro), color = Color.LightGray, fontSize = 14.sp)
+            OutlinedButton(onClick = onRestore) { Text(stringResource(R.string.restore_button)) }
 
             val uri = LocalUriHandler.current
             TextButton(onClick = { uri.openUri(PRIVACY_URL) }) { Text(stringResource(R.string.privacy_policy)) }

@@ -1,0 +1,1 @@
+Nuovo "Recupera lezioni" (Impostazioni, o il link nella schermata iniziale vuota): dopo una reinstallazione riporta nell'app le lezioni in Documenti/Appunti, con audio, trascrizioni e documenti AI.

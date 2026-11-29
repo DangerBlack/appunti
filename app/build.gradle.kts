@@ -12,8 +12,8 @@ android {
         applicationId = "org.appunti.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.8.0"
+        versionCode = 13
+        versionName = "0.8.1"
 
         // Where the app downloads the speech model on first launch.
         buildConfigField("String", "MODEL_BASE_URL", "\"https://cdn.s3.cubbit.eu/models\"")
