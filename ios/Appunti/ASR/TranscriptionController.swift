@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Foundation
+import os
 import UIKit
 import UserNotifications
 
@@ -12,6 +13,8 @@ import UserNotifications
 final class TranscriptionController: ObservableObject {
     static let shared = TranscriptionController()
     static let taskPrefix = "org.appunti.app.transcribe"
+    /// Memory the model needs while transcribing (measured ~1.3-1.6 GB on Android).
+    static let memoryNeeded = 1_300_000_000
 
     struct State: Equatable {
         var lectureId: String?
@@ -24,11 +27,21 @@ final class TranscriptionController: ObservableObject {
     }
 
     @Published private(set) var state = State()
-    private var cancelled = false
+    /// Written on the main thread, read by the worker: protected by a lock.
+    private let lock = NSLock()
+    private var _cancelled = false
+    private var cancelled: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return _cancelled }
+        set { lock.lock(); _cancelled = newValue; lock.unlock() }
+    }
+    private var _systemTask: AnyObject?
+    private var systemTask: AnyObject? {
+        get { lock.lock(); defer { lock.unlock() }; return _systemTask }
+        set { lock.lock(); _systemTask = newValue; lock.unlock() }
+    }
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     /// Stopped because iOS ended the background time: resume when the app comes back.
     private var resumeId: String?
-    private var systemTask: AnyObject?
     private let store = LectureStore.shared
 
     // MARK: starting and stopping
@@ -39,9 +52,10 @@ final class TranscriptionController: ObservableObject {
         cancelled = false
         resumeId = nil
         state = State(lectureId: id, running: true, loadingModel: true)
-        UIApplication.shared.isIdleTimerDisabled = true
 
         if #available(iOS 26.0, *), submitContinuedTask(id) { return }
+        // Before iOS 26 the work only runs with the app open: keep the screen on meanwhile.
+        UIApplication.shared.isIdleTimerDisabled = true
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "transcription") { [weak self] in
             // Time is up. End the task now (iOS kills apps that don't), stop the work cleanly:
             // everything transcribed so far is saved and the rest resumes next time.
@@ -92,9 +106,11 @@ final class TranscriptionController: ObservableObject {
             guard let self, let task = task as? BGContinuedProcessingTask else { return }
             self.systemTask = task
             task.progress.totalUnitCount = 1000
+            task.progress.completedUnitCount = 1 // loading the model: show that work has started
             task.expirationHandler = { [weak self] in
+                // Cancelled by the user from the system UI, or stopped by the system: stop cleanly.
+                // No automatic restart: the user resumes it with the Resume button.
                 self?.cancelled = true
-                self?.resumeId = id
             }
             self.runWork(id)
         }
@@ -148,6 +164,13 @@ final class TranscriptionController: ObservableObject {
         let cores = ProcessInfo.processInfo.activeProcessorCount
         let threads = cores >= 6 ? 4 : max(1, cores / 2)
         do {
+            #if !targetEnvironment(simulator)
+            // Not enough memory for the model (older devices, or many apps open): say so instead of
+            // being terminated by iOS while loading it.
+            if os_proc_available_memory() < Self.memoryNeeded {
+                return finish(id, ok: false, error: "tr_load_failed")
+            }
+            #endif
             let tr = try Transcriber(modelDir: models.dir, threads: threads)
             publish { $0.loadingModel = false; $0.progress = Double(from) / Double(totalSamples); $0.segments = count }
             let out = try FileHandle(forWritingTo: dir.appendingPathComponent(LectureStore.segmentsFile))
@@ -197,7 +220,8 @@ final class TranscriptionController: ObservableObject {
             $0.transcribedMs = ok ? $0.durationMs : (segs.last?.endMs ?? 0)
             $0.error = error
         }
-        if let lecture, !segs.isEmpty { store.rebuild(lecture, export: ok) }
+        // Partial transcripts are exported too, so the files always match what the app shows.
+        if let lecture, !segs.isEmpty { store.rebuild(lecture, export: true) }
         if ok, let lecture { Self.notifyDone(lecture.title) }
         DispatchQueue.main.async {
             self.finishSystemTask(success: ok)

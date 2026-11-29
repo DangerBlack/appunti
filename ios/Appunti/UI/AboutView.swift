@@ -16,12 +16,12 @@ struct AboutView: View {
     }
 
     private let licenses: [(name: String, detail: String, file: String)] = [
-        ("Appunti", "Apache License 2.0", "appunti-LICENSE"),
-        ("sherpa-onnx", "Apache License 2.0 · Xiaomi Corporation and contributors", "sherpa-onnx-LICENSE"),
-        ("sherpa-onnx components", "kissfft, utf8proc, kaldi-native-fbank, sentencepiece, kaldi-decoder, kaldifst, OpenFst", "sherpa-onnx-components"),
-        ("ONNX Runtime", "MIT License · Microsoft Corporation", "onnxruntime-LICENSE"),
-        ("ONNX Runtime third-party notices", "protobuf, abseil and others", "onnxruntime-ThirdPartyNotices"),
-        ("Silero VAD", "MIT License · Silero Team", "silero-vad-LICENSE"),
+        ("Appunti", NSLocalizedString("lic_appunti", comment: ""), "appunti-LICENSE"),
+        ("sherpa-onnx", NSLocalizedString("lic_sherpa", comment: ""), "sherpa-onnx-LICENSE"),
+        (NSLocalizedString("lic_components_name", comment: ""), NSLocalizedString("lic_components", comment: ""), "sherpa-onnx-components"),
+        ("ONNX Runtime", NSLocalizedString("lic_ort", comment: ""), "onnxruntime-LICENSE"),
+        (NSLocalizedString("lic_ort_notices_name", comment: ""), NSLocalizedString("lic_ort_notices", comment: ""), "onnxruntime-ThirdPartyNotices"),
+        ("Silero VAD", NSLocalizedString("lic_silero", comment: ""), "silero-vad-LICENSE"),
     ]
 
     var body: some View {

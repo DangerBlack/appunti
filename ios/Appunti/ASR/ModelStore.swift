@@ -42,6 +42,8 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "model")
     private var demo = false
+    /// The session in use: callbacks from a session replaced by "Use Mobile Data" are ignored.
+    private var current: URLSession?
     /// Set by the app delegate when iOS relaunches the app for finished background downloads.
     var backgroundCompletion: (() -> Void)?
 
@@ -138,6 +140,7 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
         running = true
         failedTask = false
         let session = mobileData ? anySession : wifiSession
+        current = session
         session.getAllTasks { tasks in
             self.queue.async {
                 let busy = Set(tasks.compactMap { $0.taskDescription })
@@ -162,7 +165,7 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
         set(.downloading(
             done: done, total: total,
             waitingForWifi: !mobileData && p?.status == .satisfied && p?.isExpensive == true,
-            noNetwork: p?.status != .satisfied
+            noNetwork: p != nil && p?.status != .satisfied
         ))
     }
 
@@ -221,6 +224,7 @@ final class ModelStore: NSObject, ObservableObject, URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let cancelled = (error as NSError?)?.code == NSURLErrorCancelled
         queue.async {
+            guard session === self.current else { return }
             if let error, !cancelled {
                 NSLog("model download \(task.taskDescription ?? ""): \(error)")
                 self.failedTask = true

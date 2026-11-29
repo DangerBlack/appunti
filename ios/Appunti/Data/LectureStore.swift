@@ -89,9 +89,14 @@ final class LectureStore: ObservableObject {
         return l
     }
 
-    /// Removes the lecture from the app; its Documents folder (audio and texts) stays.
-    func delete(_ id: String) {
+    /// Removes the lecture from the app. With [files] its Documents folder (audio and texts) is
+    /// deleted too; otherwise it stays in the Files app.
+    func delete(_ id: String, files: Bool = false) {
         lock.lock(); defer { lock.unlock() }
+        if files, let l = read(id) {
+            let f = folder(l)
+            if f.standardizedFileURL != documents.standardizedFileURL { try? fm.removeItem(at: f) }
+        }
         try? fm.removeItem(at: dir(id))
         refresh()
     }

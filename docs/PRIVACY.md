@@ -37,8 +37,9 @@ Everything stays on your device:
   they are deleted when you delete the app: move them elsewhere first if you
   want to keep them.
 
-You can delete any lecture from the app, or its files from the file manager or
-the Files app.
+In the app you can remove a lecture from the list; on Android you can also
+delete its audio, on iOS delete it together with all its files. Any remaining
+files can be deleted from the file manager or the Files app.
 
 ## Network connections
 
@@ -110,8 +111,9 @@ Tutto resta sul dispositivo:
   sul computer come gli altri dati delle app (il modello vocale no) e vengono
   cancellati quando elimini l'app: se vuoi conservarli, spostali prima altrove.
 
-Puoi eliminare ogni lezione dall'app, oppure i suoi file dal file manager o
-dall'app File.
+Nell'app puoi togliere una lezione dall'elenco; su Android puoi anche eliminarne
+l'audio, su iOS eliminarla insieme a tutti i suoi file. I file rimasti si possono
+eliminare dal file manager o dall'app File.
 
 ## Connessioni di rete
 

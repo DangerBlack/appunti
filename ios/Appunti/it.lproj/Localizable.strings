@@ -24,19 +24,18 @@
 "recovery_interrupted" = "La registrazione si è interrotta all’improvviso. È stato salvato tutto fino a quel momento.";
 "status_done" = "Trascritta";
 "status_todo" = "Da trascrivere";
-"status_partial" = "Trascrizione ferma al %d%%";
+"status_partial" = "Trascrizione ferma al %ld%%";
 "status_recording" = "In registrazione";
 "remove" = "Rimuovi";
 "remove_lecture" = "Rimuovi lezione";
-"remove_title" = "Rimuovere questa lezione da Appunti?";
-"remove_text" = "I suoi file audio e di testo restano nell’app File, nella cartella Appunti.";
+"remove_title" = "Rimuovere questa lezione?";
+"remove_text" = "Puoi toglierla dall’elenco e conservare audio e testo nell’app File, oppure eliminarla insieme ai suoi file.";
 "rename" = "Rinomina";
 "lecture_name" = "Nome della lezione";
 
 /* Modello vocale */
 "model_consent_title" = "Scarica il modello vocale";
 "model_consent_text" = "Per trasformare le registrazioni in testo su questo dispositivo, senza inviare l’audio da nessuna parte, Appunti ha bisogno di un modello di riconoscimento vocale (%@). Si scarica una volta sola, con il Wi‑Fi.";
-"model_download" = "Scarica";
 "model_download_size" = "Scarica il modello vocale (%@)";
 "model_can_record" = "Puoi già registrare le lezioni.";
 "model_downloading" = "Download del modello vocale";
@@ -52,7 +51,7 @@
 /* Registrazione */
 "rec_live" = "In registrazione";
 "rec_paused" = "In pausa";
-"rec_hint" = "Appoggia il dispositivo vicino a chi parla. Puoi bloccare lo schermo o usare altre app: la registrazione continua.";
+"rec_hint" = "Appoggia il dispositivo vicino a chi parla. Puoi bloccare lo schermo: la registrazione continua. Una telefonata o un’app che usa il microfono la mettono in pausa.";
 "rec_paused_hint" = "La registrazione è in pausa. L’audio registrato finora è salvato.";
 "rec_pause" = "Pausa";
 "rec_resume" = "Riprendi";
@@ -95,7 +94,6 @@
 "tr_remaining" = "Mancano circa %@.";
 "tr_keep_open" = "Se esci da Appunti la trascrizione può fermarsi. Riprende da sola quando torni.";
 "tr_stop" = "Interrompi (potrai riprendere)";
-"tr_model_needed" = "Per trascrivere serve il modello vocale.";
 "tr_model_wait" = "Il modello vocale si sta ancora scaricando. La trascrizione sarà disponibile quando è pronto.";
 "tr_other_running" = "È in corso la trascrizione di un’altra lezione. Attendi che finisca.";
 "tr_model_wait_err" = "Il modello vocale non è ancora pronto. Riprova tra poco.";
@@ -114,3 +112,16 @@
 "about_model" = "Modello vocale";
 "model_attribution" = "Riconoscimento vocale: Parakeet TDT 0.6B v3 di NVIDIA, con licenza CC BY 4.0, convertito in ONNX (int8) dal progetto sherpa-onnx.";
 "about_licenses" = "Licenze open source";
+"audio_unavailable" = "Impossibile riprodurre l’audio.";
+"tr_interrupted" = "La trascrizione si è interrotta all’improvviso, forse perché il dispositivo aveva bisogno di memoria. Puoi riprenderla.";
+"remove_keep_files" = "Togli dall’elenco, tieni i file";
+"delete_with_files" = "Elimina lezione e file";
+"tr_keep_open_bg" = "Puoi usare altre app o bloccare lo schermo: la trascrizione continua in background e l’avanzamento compare nella schermata di blocco.";
+"lic_appunti" = "Apache License 2.0";
+"lic_sherpa" = "Apache License 2.0 · Xiaomi Corporation e collaboratori";
+"lic_components_name" = "Componenti di sherpa-onnx";
+"lic_components" = "kissfft, utf8proc, kaldi-native-fbank, sentencepiece, kaldi-decoder, kaldifst, OpenFst";
+"lic_ort" = "Licenza MIT · Microsoft Corporation";
+"lic_ort_notices_name" = "Avvisi di terze parti di ONNX Runtime";
+"lic_ort_notices" = "protobuf, abseil e altri componenti";
+"lic_silero" = "Licenza MIT · Silero Team";

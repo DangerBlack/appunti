@@ -58,7 +58,8 @@ enum Recovery {
                 Recorder.finalize(l.id, durationMs: 0)
                 store.update(l.id) { $0.error = "recovery_interrupted" }
             case .transcribing:
-                store.update(l.id) { $0.status = .recorded }
+                // Most likely iOS ended the app while transcribing (e.g. memory): say so.
+                store.update(l.id) { $0.status = .recorded; $0.error = "tr_interrupted" }
             default:
                 break
             }

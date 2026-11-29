@@ -39,7 +39,7 @@ struct RecordView: View {
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(.white)
                         .padding(12)
-                        .frame(width: stopSize, height: stopSize)
+                        .frame(width: min(stopSize, 260), height: min(stopSize, 260))
                         .background(Circle().fill(Color.appRed))
                 }
                 .buttonStyle(.borderless)

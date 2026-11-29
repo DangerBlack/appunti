@@ -43,6 +43,7 @@ struct LectureView: View {
                 }
                 if let url = store.audioURL(l) {
                     PlayerRow(player: player, url: url, durationMs: l.durationMs)
+                        .onAppear { player.title = l.title }
                 }
             }
 
@@ -87,7 +88,7 @@ struct LectureView: View {
                 }
                 Text(String(format: NSLocalizedString("files_location", comment: ""), UIDevice.current.model, store.folderName(l)))
                     .font(.footnote).foregroundStyle(.secondary)
-                Button(role: .destructive) { confirmRemove = true } label: { Label("remove_lecture", systemImage: "trash") }
+                Button(role: .destructive) { player.stop(); confirmRemove = true } label: { Label("remove_lecture", systemImage: "trash") }
                     .disabled(live)
             }
         }
@@ -117,7 +118,8 @@ struct LectureView: View {
         .sheet(item: $editing) { p in EditParagraphView(lectureId: id, paragraph: p) { reload() } }
         .sheet(isPresented: $fixing) { FixWordView(lectureId: id, paragraphs: paragraphs) { reload() } }
         .confirmationDialog("remove_title", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("remove", role: .destructive) { store.delete(id); dismiss() }
+            Button("remove_keep_files") { store.delete(id); dismiss() }
+            Button("delete_with_files", role: .destructive) { store.delete(id, files: true); dismiss() }
         } message: { Text("remove_text") }
     }
 
@@ -131,7 +133,11 @@ struct LectureView: View {
                     if let r = tr.state.remainingSec {
                         Text(String(format: NSLocalizedString("tr_remaining", comment: ""), minutes(r))).font(.footnote)
                     }
-                    Text("tr_keep_open").font(.footnote).foregroundStyle(.secondary)
+                    if #available(iOS 26.0, *) {
+                        Text("tr_keep_open_bg").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Text("tr_keep_open").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Button("tr_stop", role: .destructive) { tr.cancel() }
             }
@@ -150,8 +156,11 @@ struct LectureView: View {
                 .disabled(model.state != .ready || tr.state.running)
                 if model.state != .ready {
                     if model.state == .needsConsent {
-                        Text("tr_model_needed").font(.footnote).foregroundStyle(.secondary)
-                        Button("model_download") { model.accept() }
+                        Text(String(format: NSLocalizedString("model_consent_text", comment: ""),
+                                    ByteCountFormatter.string(fromByteCount: model.total, countStyle: .file)))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button(String(format: NSLocalizedString("model_download_size", comment: ""),
+                                      ByteCountFormatter.string(fromByteCount: model.total, countStyle: .file))) { model.accept() }
                     } else {
                         Text("tr_model_wait").font(.footnote).foregroundStyle(.secondary)
                     }
@@ -183,18 +192,22 @@ func minutes(_ sec: Int64) -> String {
 final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var playing = false
     @Published var positionMs: Int64 = 0
+    /// false when the audio file can't be played (missing or unreadable).
+    @Published private(set) var available = false
     private var player: AVAudioPlayer?
     private var url: URL?
     private var timer: Timer?
+    /// Shown on the Lock Screen while playing.
+    var title = ""
 
     func load(_ url: URL) {
         guard self.url != url else { return }
         self.url = url
         player = try? AVAudioPlayer(contentsOf: url)
         player?.delegate = self
+        available = player != nil
+        NowPlaying.toggle = { [weak self] in self?.toggle() }
     }
-
-    var available: Bool { player != nil }
 
     func toggle() {
         guard let p = player else { return }
@@ -212,6 +225,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         try? AVAudioSession.sharedInstance().setActive(true)
         player?.play()
         playing = true
+        NowPlaying.update(title: title, player: player)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self, let p = self.player else { return }
@@ -223,16 +237,21 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         player?.pause()
         playing = false
         timer?.invalidate()
+        if let player { NowPlaying.update(title: title, player: player) }
     }
 
     func stop() {
         pause()
+        NowPlaying.update(title: nil, player: nil)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        playing = false
-        timer?.invalidate()
+        DispatchQueue.main.async {
+            self.playing = false
+            self.timer?.invalidate()
+            NowPlaying.update(title: nil, player: nil)
+        }
     }
 }
 
@@ -251,10 +270,14 @@ struct PlayerRow: View {
             .buttonStyle(.borderless)
             .disabled(!player.available)
             .accessibilityLabel(Text(LocalizedStringKey(player.playing ? "pause" : "listen")))
-            Text("\(formatDuration(player.positionMs)) / \(formatDuration(durationMs))")
+            if player.available {
+                Text("\(formatDuration(player.positionMs)) / \(formatDuration(durationMs))")
                 .monospacedDigit()
                 .accessibilityLabel(Text(String(format: NSLocalizedString("position_of", comment: ""),
                                                 spokenDuration(player.positionMs), spokenDuration(durationMs))))
+            } else {
+                Text("audio_unavailable").font(.footnote).foregroundStyle(.secondary)
+            }
         }
         .onAppear { player.load(url) }
     }

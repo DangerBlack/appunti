@@ -18,25 +18,24 @@
 "importing" = "Importing audio…";
 "import_failed_title" = "Can’t Import This File";
 "import_failed" = "The file isn’t an audio file that Appunti can read.";
-"default_title" = "Lecture of %@";
+"default_title" = "Lecture – %@";
 "perm_mic_title" = "Microphone Access Needed";
 "perm_mic" = "To record lectures, allow Appunti to use the microphone in Settings. You can still import audio recorded with other apps.";
 "recovery_interrupted" = "The recording stopped unexpectedly. Everything up to that moment was saved.";
 "status_done" = "Transcribed";
 "status_todo" = "Not transcribed yet";
-"status_partial" = "Transcription stopped at %d%%";
+"status_partial" = "Transcription stopped at %ld%%";
 "status_recording" = "Recording";
 "remove" = "Remove";
 "remove_lecture" = "Remove Lecture";
-"remove_title" = "Remove this lecture from Appunti?";
-"remove_text" = "Its audio and text files stay in the Files app, in the Appunti folder.";
+"remove_title" = "Remove this lecture?";
+"remove_text" = "You can remove it from the list and keep its audio and text in the Files app, or delete it together with its files.";
 "rename" = "Rename";
 "lecture_name" = "Lecture name";
 
 /* Speech model */
 "model_consent_title" = "Download the Speech Model";
 "model_consent_text" = "To turn recordings into text on this device, without sending audio anywhere, Appunti needs a speech recognition model (%@). It is downloaded once, over Wi‑Fi.";
-"model_download" = "Download";
 "model_download_size" = "Download Speech Model (%@)";
 "model_can_record" = "You can already record lectures.";
 "model_downloading" = "Downloading Speech Model";
@@ -52,7 +51,7 @@
 /* Recording */
 "rec_live" = "Recording";
 "rec_paused" = "Paused";
-"rec_hint" = "Place your device near the speaker. You can lock the screen or use other apps: recording continues.";
+"rec_hint" = "Place your device near the speaker. You can lock the screen: recording continues. A phone call or an app that uses the microphone pauses it.";
 "rec_paused_hint" = "Recording is paused. The audio recorded so far is saved.";
 "rec_pause" = "Pause";
 "rec_resume" = "Resume";
@@ -95,7 +94,6 @@
 "tr_remaining" = "About %@ left.";
 "tr_keep_open" = "If you leave Appunti, transcription may pause. It continues automatically when you return.";
 "tr_stop" = "Stop (You Can Resume Later)";
-"tr_model_needed" = "Transcription needs the speech model.";
 "tr_model_wait" = "The speech model is still downloading. Transcription will be available when it’s ready.";
 "tr_other_running" = "Another lecture is being transcribed. Wait for it to finish.";
 "tr_model_wait_err" = "The speech model isn’t ready yet. Try again shortly.";
@@ -114,3 +112,16 @@
 "about_model" = "Speech Model";
 "model_attribution" = "Speech recognition: Parakeet TDT 0.6B v3 by NVIDIA, licensed under CC BY 4.0, converted to ONNX (int8) by the sherpa-onnx project.";
 "about_licenses" = "Open-Source Licenses";
+"audio_unavailable" = "The audio can’t be played.";
+"tr_interrupted" = "Transcription stopped unexpectedly, possibly because the device needed memory. You can resume it.";
+"remove_keep_files" = "Remove from List, Keep Files";
+"delete_with_files" = "Delete Lecture and Files";
+"tr_keep_open_bg" = "You can use other apps or lock the screen: transcription continues in the background and its progress appears on the Lock Screen.";
+"lic_appunti" = "Apache License 2.0";
+"lic_sherpa" = "Apache License 2.0 · Xiaomi Corporation and contributors";
+"lic_components_name" = "sherpa-onnx components";
+"lic_components" = "kissfft, utf8proc, kaldi-native-fbank, sentencepiece, kaldi-decoder, kaldifst, OpenFst";
+"lic_ort" = "MIT License · Microsoft Corporation";
+"lic_ort_notices_name" = "ONNX Runtime third-party notices";
+"lic_ort_notices" = "protobuf, abseil and other components";
+"lic_silero" = "MIT License · Silero Team";

@@ -70,8 +70,8 @@ struct HomeView: View {
                             .minimumScaleFactor(0.6)
                             .foregroundStyle(.white)
                             .padding(12)
-                            .frame(width: store.lectures.isEmpty ? bigButton : smallButton,
-                                   height: store.lectures.isEmpty ? bigButton : smallButton)
+                            .frame(width: min(store.lectures.isEmpty ? bigButton : smallButton, 260),
+                                   height: min(store.lectures.isEmpty ? bigButton : smallButton, 260))
                             .background(Circle().fill(Color.appRed))
                     }
                     .buttonStyle(.borderless)
@@ -135,7 +135,8 @@ struct HomeView: View {
         }
         .confirmationDialog("remove_title", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { l in
-            Button("remove", role: .destructive) { store.delete(l.id) }
+            Button("remove_keep_files") { store.delete(l.id) }
+            Button("delete_with_files", role: .destructive) { store.delete(l.id, files: true) }
         } message: { _ in Text("remove_text") }
     }
 
@@ -214,7 +215,7 @@ struct LectureRow: View {
                 Label("status_recording", systemImage: "record.circle").font(.caption).foregroundStyle(Color.appRed)
             default:
                 if lecture.transcribedMs > 0 {
-                    Label(String(format: NSLocalizedString("status_partial", comment: ""), Int(lecture.progress * 100)),
+                    Label(String(format: NSLocalizedString("status_partial", comment: ""), Int(lecture.progress * 100) as CVarArg),
                           systemImage: "pause.circle").font(.caption).foregroundStyle(.orange)
                 } else {
                     Label("status_todo", systemImage: "waveform").font(.caption).foregroundStyle(.orange)
