@@ -45,6 +45,7 @@ scripts/fetch-models.sh /path/to/models   # then upload the folder to baseUrl
 ## Repository layout
 
 - `android/` – the Android app (Gradle project)
+- `ios/` – the iOS app (SwiftUI, work in progress)
 - `shared/` – data both apps use (the speech model manifest)
 - `fastlane/` – store listing, screenshots and changelogs (Google Play, F-Droid)
 - `scripts/` – dependency download and release signing
@@ -57,6 +58,17 @@ scripts/fetch-deps.sh                # downloads the sherpa-onnx AAR (checksum v
 cd android
 ./gradlew assembleRelease            # APK for arm64 phones
 ./gradlew assembleDebug -Pemulator   # also includes x86_64 for the emulator
+```
+
+### iOS (work in progress)
+
+Needs a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen); CI builds and tests it
+on GitHub's macOS runners (`.github/workflows/ios.yml`).
+
+```bash
+scripts/fetch-ios-deps.sh            # builds sherpa-onnx for iOS from source (~20 min, once)
+cd ios && xcodegen generate          # creates Appunti.xcodeproj
+open Appunti.xcodeproj
 ```
 
 Phone requirements: Android 10+, 64-bit, ~1 GB free, 6 GB RAM recommended
