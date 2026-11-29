@@ -7,12 +7,14 @@ import SherpaOnnxC
 final class Transcriber {
     static let window = 512
 
-    private let recognizer: SherpaOnnxOfflineRecognizer
-    private let vad: SherpaOnnxVoiceActivityDetectorWrapper
+    // sherpa-onnx C API handles (the Swift wrapper crashes with fatalError if loading fails;
+    // here a failure becomes an error the user can read).
+    private let recognizer: OpaquePointer
+    private let vad: OpaquePointer
 
-    enum Failure: Error { case cannotDecode }
+    enum Failure: Error { case cannotDecode, cannotLoadModel }
 
-    init(modelDir: URL, threads: Int) {
+    init(modelDir: URL, threads: Int) throws {
         let encoder = modelDir.appendingPathComponent("parakeet/encoder.int8.onnx").path
         let decoder = modelDir.appendingPathComponent("parakeet/decoder.int8.onnx").path
         let joiner = modelDir.appendingPathComponent("parakeet/joiner.int8.onnx").path
@@ -25,13 +27,23 @@ final class Transcriber {
         var config = sherpaOnnxOfflineRecognizerConfig(
             featConfig: sherpaOnnxFeatureConfig(sampleRate: SAMPLE_RATE, featureDim: 80),
             modelConfig: model, decodingMethod: "greedy_search")
-        recognizer = SherpaOnnxOfflineRecognizer(config: &config)
+        guard let r = SherpaOnnxCreateOfflineRecognizer(&config) else { throw Failure.cannotLoadModel }
 
         let silero = sherpaOnnxSileroVadModelConfig(
             model: vadModel, threshold: 0.45, minSilenceDuration: 0.5, minSpeechDuration: 0.25,
             windowSize: Self.window, maxSpeechDuration: 20)
         var vadConfig = sherpaOnnxVadModelConfig(sileroVad: silero, sampleRate: Int32(SAMPLE_RATE), numThreads: 1)
-        vad = SherpaOnnxVoiceActivityDetectorWrapper(config: &vadConfig, buffer_size_in_seconds: 60)
+        guard let v = SherpaOnnxCreateVoiceActivityDetector(&vadConfig, 60) else {
+            SherpaOnnxDestroyOfflineRecognizer(r)
+            throw Failure.cannotLoadModel
+        }
+        recognizer = r
+        vad = v
+    }
+
+    deinit {
+        SherpaOnnxDestroyVoiceActivityDetector(vad)
+        SherpaOnnxDestroyOfflineRecognizer(recognizer)
     }
 
     /// - Parameters:
@@ -45,7 +57,7 @@ final class Transcriber {
         onSegment: (Segment) -> Void,
         onProgress: (Int64) -> Void
     ) throws {
-        vad.reset()
+        SherpaOnnxVoiceActivityDetectorReset(vad)
         let file = try AVAudioFile(forReading: url)
         let inFormat = file.processingFormat
         let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(SAMPLE_RATE), channels: 1, interleaved: false)!
@@ -71,10 +83,13 @@ final class Transcriber {
         var eof = false
 
         func drain() {
-            while !vad.isEmpty() {
-                let seg = vad.front()
-                vad.pop()
-                if let s = recognize(seg, offset: offset) { onSegment(s) }
+            while SherpaOnnxVoiceActivityDetectorEmpty(vad) == 0 {
+                guard let seg = SherpaOnnxVoiceActivityDetectorFront(vad) else { break }
+                let start = Int64(seg.pointee.start)
+                let samples = Array(UnsafeBufferPointer(start: seg.pointee.samples, count: Int(seg.pointee.n)))
+                SherpaOnnxDestroySpeechSegment(seg)
+                SherpaOnnxVoiceActivityDetectorPop(vad)
+                if let s = recognize(samples, start: offset + start) { onSegment(s) }
                 if isCancelled() { return }
             }
         }
@@ -104,7 +119,7 @@ final class Transcriber {
                 for i in 0..<n {
                     window.append(data[i])
                     if window.count == Self.window {
-                        vad.acceptWaveform(samples: window)
+                        SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, window, Int32(window.count))
                         window.removeAll(keepingCapacity: true)
                         drain()
                         if isCancelled() { return }
@@ -118,20 +133,21 @@ final class Transcriber {
             }
         }
         if isCancelled() { return }
-        if !window.isEmpty { vad.acceptWaveform(samples: window) }
-        vad.flush()
+        if !window.isEmpty { SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, window, Int32(window.count)) }
+        SherpaOnnxVoiceActivityDetectorFlush(vad)
         drain()
         onProgress(position)
     }
 
-    private func recognize(_ seg: SherpaOnnxSpeechSegmentWrapper, offset: Int64) -> Segment? {
-        let samples = seg.samples
+    private func recognize(_ samples: [Float], start: Int64) -> Segment? {
         if samples.isEmpty { return nil }
-        let stream = recognizer.createStream()
-        stream.acceptWaveform(samples: samples, sampleRate: SAMPLE_RATE)
-        recognizer.decode(stream: stream)
-        let text = recognizer.getResult(stream: stream).text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let start = offset + Int64(seg.start)
-        return Segment(s: start, e: start + Int64(samples.count), t: text)
+        guard let stream = SherpaOnnxCreateOfflineStream(recognizer) else { return nil }
+        defer { SherpaOnnxDestroyOfflineStream(stream) }
+        SherpaOnnxAcceptWaveformOffline(stream, Int32(SAMPLE_RATE), samples, Int32(samples.count))
+        SherpaOnnxDecodeOfflineStream(recognizer, stream)
+        guard let result = SherpaOnnxGetOfflineStreamResult(stream) else { return nil }
+        defer { SherpaOnnxDestroyOfflineRecognizerResult(result) }
+        let text = result.pointee.text.map { String(cString: $0) } ?? ""
+        return Segment(s: start, e: start + Int64(samples.count), t: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }

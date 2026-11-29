@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Foundation
 import UIKit
 import UserNotifications
@@ -5,10 +6,12 @@ import UserNotifications
 /// Runs one transcription at a time on a background thread. Each transcribed block is appended
 /// to segments.jsonl immediately: if the app is closed, transcription resumes where it left off.
 ///
-/// iOS does not let apps use the CPU for long in the background: while transcribing, the screen
-/// is kept on and the app asks for the short background time iOS grants when the user leaves it.
+/// iOS 26 and later: the work runs as a BGContinuedProcessingTask, so it goes on when the user
+/// leaves the app, with progress shown by the system. Earlier versions get the short background
+/// time iOS grants; when it runs out the work stops cleanly and resumes when the app is reopened.
 final class TranscriptionController: ObservableObject {
     static let shared = TranscriptionController()
+    static let taskPrefix = "org.appunti.app.transcribe"
 
     struct State: Equatable {
         var lectureId: String?
@@ -23,24 +26,104 @@ final class TranscriptionController: ObservableObject {
     @Published private(set) var state = State()
     private var cancelled = false
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    /// Stopped because iOS ended the background time: resume when the app comes back.
+    private var resumeId: String?
+    private var systemTask: AnyObject?
     private let store = LectureStore.shared
+
+    // MARK: starting and stopping
 
     func start(_ id: String) {
         guard !state.running else { return }
+        requestNotificationPermission()
         cancelled = false
+        resumeId = nil
         state = State(lectureId: id, running: true, loadingModel: true)
         UIApplication.shared.isIdleTimerDisabled = true
+
+        if #available(iOS 26.0, *), submitContinuedTask(id) { return }
         bgTask = UIApplication.shared.beginBackgroundTask(withName: "transcription") { [weak self] in
-            // Time is up: stop cleanly, the work done so far is saved and resumes next time.
-            self?.cancelled = true
+            // Time is up. End the task now (iOS kills apps that don't), stop the work cleanly:
+            // everything transcribed so far is saved and the rest resumes next time.
+            guard let self else { return }
+            self.cancelled = true
+            self.resumeId = id
+            self.endBackgroundTask()
         }
+        runWork(id)
+    }
+
+    func cancel() { cancelled = true; resumeId = nil }
+
+    /// Called when the app returns to the foreground.
+    func resumeIfInterrupted() {
+        guard let id = resumeId, !state.running else { return }
+        resumeId = nil
+        start(id)
+    }
+
+    private func runWork(_ id: String) {
         let t = Thread { self.work(id) }
         t.qualityOfService = .userInitiated
         t.stackSize = 8 << 20
         t.start()
     }
 
-    func cancel() { cancelled = true }
+    private func endBackgroundTask() {
+        if bgTask != .invalid {
+            UIApplication.shared.endBackgroundTask(bgTask)
+            bgTask = .invalid
+        }
+    }
+
+    private func requestNotificationPermission() {
+        // Asked when the user starts a transcription, which is when the notification is useful.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    // MARK: iOS 26 continued processing
+
+    @available(iOS 26.0, *)
+    private func submitContinuedTask(_ id: String) -> Bool {
+        // A new identifier each time: registering the same one twice raises an exception.
+        let identifier = "\(Self.taskPrefix).\(UUID().uuidString)"
+        let title = store.get(id)?.title ?? ""
+        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { [weak self] task in
+            guard let self, let task = task as? BGContinuedProcessingTask else { return }
+            self.systemTask = task
+            task.progress.totalUnitCount = 1000
+            task.expirationHandler = { [weak self] in
+                self?.cancelled = true
+                self?.resumeId = id
+            }
+            self.runWork(id)
+        }
+        let request = BGContinuedProcessingTaskRequest(
+            identifier: identifier, title: NSLocalizedString("tr_running", comment: ""), subtitle: title)
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            return registered
+        } catch {
+            NSLog("continued processing not available: \(error)")
+            return false
+        }
+    }
+
+    private func reportSystemProgress(_ p: Double) {
+        if #available(iOS 26.0, *), let task = systemTask as? BGContinuedProcessingTask {
+            task.progress.completedUnitCount = Int64(p * 1000)
+        }
+    }
+
+    private func finishSystemTask(success: Bool) {
+        if #available(iOS 26.0, *), let task = systemTask as? BGContinuedProcessingTask {
+            task.setTaskCompleted(success: success)
+        }
+        systemTask = nil
+    }
+
+    // MARK: the work
 
     private func publish(_ f: @escaping (inout State) -> Void) {
         DispatchQueue.main.async { f(&self.state) }
@@ -48,9 +131,10 @@ final class TranscriptionController: ObservableObject {
 
     private func work(_ id: String) {
         let models = ModelStore.shared
-        guard models.isReady else { return finish(id, ok: false, error: NSLocalizedString("tr_model_wait_err", comment: "")) }
-        guard let lecture = store.get(id), let audio = store.audioURL(lecture) else {
-            return finish(id, ok: false, error: NSLocalizedString("tr_no_audio", comment: ""))
+        guard models.isReady else { return finish(id, ok: false, error: "tr_model_wait_err") }
+        guard let lecture = store.get(id), let audio = store.audioURL(lecture),
+              FileManager.default.fileExists(atPath: audio.path) else {
+            return finish(id, ok: false, error: "tr_no_audio")
         }
         let dir = store.dir(id)
         let done = Transcript.readSegments(dir)
@@ -64,7 +148,7 @@ final class TranscriptionController: ObservableObject {
         let cores = ProcessInfo.processInfo.activeProcessorCount
         let threads = cores >= 6 ? 4 : max(1, cores / 2)
         do {
-            let tr = Transcriber(modelDir: models.dir, threads: threads)
+            let tr = try Transcriber(modelDir: models.dir, threads: threads)
             publish { $0.loadingModel = false; $0.progress = Double(from) / Double(totalSamples); $0.segments = count }
             let out = try FileHandle(forWritingTo: dir.appendingPathComponent(LectureStore.segmentsFile))
             defer { try? out.close() }
@@ -90,6 +174,7 @@ final class TranscriptionController: ObservableObject {
                     let remaining: Int64? = doneNow > Int64(SAMPLE_RATE) * 30 && elapsed > 5
                         ? Int64(Double(max(0, totalSamples - pos)) * elapsed / Double(doneNow)) : nil
                     publish { $0.progress = p; $0.remainingSec = remaining }
+                    reportSystemProgress(p)
                     if Date().timeIntervalSince(lastSaved) > 15 {
                         lastSaved = Date()
                         store.update(id) { $0.transcribedMs = pos * 1000 / Int64(SAMPLE_RATE) }
@@ -97,9 +182,11 @@ final class TranscriptionController: ObservableObject {
                 }
             )
             finish(id, ok: !cancelled, error: nil)
+        } catch Transcriber.Failure.cannotLoadModel {
+            finish(id, ok: false, error: "tr_load_failed")
         } catch {
             NSLog("transcription failed: \(error)")
-            finish(id, ok: false, error: NSLocalizedString("tr_error", comment: ""))
+            finish(id, ok: false, error: "tr_error")
         }
     }
 
@@ -113,12 +200,10 @@ final class TranscriptionController: ObservableObject {
         if let lecture, !segs.isEmpty { store.rebuild(lecture, export: ok) }
         if ok, let lecture { Self.notifyDone(lecture.title) }
         DispatchQueue.main.async {
+            self.finishSystemTask(success: ok)
             self.state = State()
             UIApplication.shared.isIdleTimerDisabled = false
-            if self.bgTask != .invalid {
-                UIApplication.shared.endBackgroundTask(self.bgTask)
-                self.bgTask = .invalid
-            }
+            self.endBackgroundTask()
         }
     }
 

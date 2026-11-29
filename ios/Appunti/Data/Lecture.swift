@@ -21,13 +21,17 @@ struct Lecture: Codable, Identifiable, Equatable {
     var status: Status = .recording
     /// How far transcription has got (to resume after an interruption).
     var transcribedMs: Int64 = 0
-    /// Last error to show the user, in plain words.
+    /// Last error to show the user: a key of Localizable.strings (so it follows the language),
+    /// or plain text written by an older or Android version.
     var error: String?
+    /// iOS only: the lecture's folder in Documents, unique among lectures (nil = derived from the title).
+    var folder: String?
 
     var progress: Double {
         durationMs <= 0 ? 0 : min(1, max(0, Double(transcribedMs) / Double(durationMs)))
     }
 
+    var errorText: String? { error.map { NSLocalizedString($0, comment: "") } }
     var createdDate: Date { Date(timeIntervalSince1970: Double(createdAt) / 1000) }
     var hasAudio: Bool { !audioUri.isEmpty || !audioFile.isEmpty }
 }

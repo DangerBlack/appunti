@@ -5,10 +5,11 @@ import Foundation
 /// Debug builds only: sample lectures and states for the UI tests that take the screenshots
 /// (ios/AppuntiUITests). Launch arguments:
 ///   -demo             sample lectures, model ready
-///   -demoEmpty        first launch: no lectures, model downloading
+///   -demoEmpty        first launch: no lectures, asks to download the model
+///   -demoDownloading  no lectures, model downloading
 ///   -demoRecording    sample lectures and a recording in progress
 enum DemoData {
-    static var active: Bool { args.contains("-demo") || args.contains("-demoEmpty") || args.contains("-demoRecording") }
+    static var active: Bool { ["-demo", "-demoEmpty", "-demoDownloading", "-demoRecording"].contains { args.contains($0) } }
     private static var args: [String] { ProcessInfo.processInfo.arguments }
 
     static func install() {
@@ -18,6 +19,11 @@ enum DemoData {
         for url in (try? fm.contentsOfDirectory(at: store.documents, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: url) }
 
         if args.contains("-demoEmpty") {
+            store.refresh()
+            ModelStore.shared.demoState(.needsConsent)
+            return
+        }
+        if args.contains("-demoDownloading") {
             store.refresh()
             ModelStore.shared.demoState(.downloading(done: 231_000_000, total: ModelStore.shared.total, waitingForWifi: false, noNetwork: false))
             return

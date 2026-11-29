@@ -13,13 +13,13 @@ struct AppuntiApp: App {
                 .environmentObject(ModelStore.shared)
                 .environmentObject(Recorder.shared)
                 .environmentObject(TranscriptionController.shared)
-                .preferredColorScheme(.dark)
                 .tint(.appRed)
         }
         .onChange(of: phase) { _, p in
             // If a download failed, retry as soon as the app returns to the foreground
             if p == .active && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                 ModelStore.shared.ensure()
+                TranscriptionController.shared.resumeIfInterrupted()
             }
         }
     }
@@ -35,7 +35,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #endif
         Recovery.run()
         ModelStore.shared.ensure()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         return true
     }
 
@@ -57,7 +56,7 @@ enum Recovery {
             switch l.status {
             case .recording:
                 Recorder.finalize(l.id, durationMs: 0)
-                store.update(l.id) { $0.error = NSLocalizedString("recovery_interrupted", comment: "") }
+                store.update(l.id) { $0.error = "recovery_interrupted" }
             case .transcribing:
                 store.update(l.id) { $0.status = .recorded }
             default:
@@ -68,5 +67,10 @@ enum Recovery {
 }
 
 extension Color {
-    static let appRed = Color(red: 0xD3 / 255, green: 0x2F / 255, blue: 0x2F / 255)
+    /// The app's red (#D32F2F), slightly lighter in dark mode for contrast on black.
+    static let appRed = Color(UIColor { t in
+        t.userInterfaceStyle == .dark
+            ? UIColor(red: 0xEF / 255, green: 0x53 / 255, blue: 0x50 / 255, alpha: 1)
+            : UIColor(red: 0xD3 / 255, green: 0x2F / 255, blue: 0x2F / 255, alpha: 1)
+    })
 }

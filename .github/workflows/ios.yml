@@ -16,8 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Show Xcode
-        run: xcodebuild -version
+      # App Store uploads must be built with the iOS 26 SDK (Xcode 26) since April 2026.
+      - name: Select Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
 
       - name: Cache sherpa-onnx for iOS
         id: deps
@@ -123,8 +126,15 @@ jobs:
           set -o pipefail
           xcodebuild build -project Appunti.xcodeproj -scheme Appunti -configuration Release \
             -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\*" || true
-          test -d ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/Appunti.app
-          du -sh ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/Appunti.app
+          app=$(echo ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/Appunti.app)
+          test -d "$app"
+          du -sh "$app"
+          # Required by App Store Connect: privacy manifest and license notices in the bundle
+          test -f "$app/PrivacyInfo.xcprivacy"
+          ls "$app"/*.txt
+          plutil -p "$app/Info.plist" | grep -E "BGTask|UIBackgroundModes|NSMicrophone|UIRequiredDevice" -A2
+          # Required-reason APIs referenced by the binary (must be covered by PrivacyInfo.xcprivacy)
+          nm -u "$app/Appunti" | grep -E "_(stat|fstat|lstat|getattrlist|statfs|fstatfs|mach_absolute_time)\$?$|NSUserDefaults|systemUptime|volumeAvailableCapacity" | sort -u || true
 
       - name: Upload test log
         if: always()

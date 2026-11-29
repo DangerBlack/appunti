@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 struct LectureView: View {
     let id: String
@@ -13,14 +14,14 @@ struct LectureView: View {
     @State private var newTitle = ""
     @State private var editing: Paragraph?
     @State private var fixing = false
-    @State private var confirmDelete = false
+    @State private var confirmRemove = false
 
     private var lecture: Lecture? { store.lectures.first { $0.id == id } }
     private var live: Bool { tr.state.lectureId == id }
 
     var body: some View {
         Group {
-            if let l = lecture { content(l) } else { Text("lecture_missing").foregroundStyle(.secondary) }
+            if let l = lecture { content(l) } else { ContentUnavailableView("lecture_missing", systemImage: "doc.questionmark") }
         }
         .navigationBarTitleDisplayMode(.inline)
         .task(id: tr.state.segments) { reload() }
@@ -31,58 +32,81 @@ struct LectureView: View {
     @ViewBuilder private func content(_ l: Lecture) -> some View {
         List {
             Section {
-                HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(l.title).font(.title2.bold())
-                    Spacer()
-                    Button { newTitle = l.title; renaming = true } label: { Image(systemName: "pencil") }
-                        .accessibilityLabel("rename")
+                    Text(l.createdDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                        .foregroundStyle(.secondary)
                 }
-                Text(l.createdDate, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
-                    .foregroundStyle(.secondary)
-                if let e = l.error {
-                    Text(e).foregroundStyle(.orange)
+                .accessibilityElement(children: .combine)
+                if let e = l.errorText {
+                    Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
                 if let url = store.audioURL(l) {
                     PlayerRow(player: player, url: url, durationMs: l.durationMs)
                 }
             }
 
-            Section { transcriptionControls(l) }
+            transcriptionSection(l)
 
             if !paragraphs.isEmpty {
-                Section {
-                    HStack {
-                        ShareLink(item: Transcript.plainText(title: l.title, paragraphs)) { Label("send_text", systemImage: "square.and.arrow.up") }
-                        Spacer()
-                        Button { fixing = true } label: { Label("fix_word", systemImage: "character.cursor.ibeam") }
-                    }
-                    .buttonStyle(.borderless)
-                    Text("detail_hint").font(.footnote).foregroundStyle(.secondary)
-                }
                 Section {
                     ForEach(paragraphs) { p in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Button(clock(p.startMs)) { player.play(at: p.startMs) }
-                                    .font(.footnote.monospacedDigit()).buttonStyle(.borderless)
+                                Button { player.play(at: p.startMs) } label: {
+                                    Label(clock(p.startMs), systemImage: "play.fill")
+                                        .font(.footnote.monospacedDigit())
+                                        .frame(minHeight: 44)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(Text(String(format: NSLocalizedString("play_from", comment: ""), spokenDuration(p.startMs))))
                                 Spacer()
-                                Button { editing = p } label: { Image(systemName: "pencil") }
-                                    .buttonStyle(.borderless).accessibilityLabel("fix")
+                                Button { editing = p } label: {
+                                    Image(systemName: "pencil").frame(minWidth: 44, minHeight: 44)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(Text("fix_paragraph"))
                             }
                             Text(p.text).textSelection(.enabled)
+                            if p.edited != nil {
+                                Text("edited").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                     }
+                } header: {
+                    Text("transcript")
+                } footer: {
+                    Text("detail_hint")
                 }
             }
 
             Section {
                 if let url = store.audioURL(l) {
-                    ShareLink(item: url) { Label("send_audio", systemImage: "waveform") }
+                    ShareLink(item: url) { Label("share_audio", systemImage: "waveform") }
                 }
-                Text(String(format: NSLocalizedString("files_location", comment: ""), store.folderName(l)))
+                Text(String(format: NSLocalizedString("files_location", comment: ""), UIDevice.current.model, store.folderName(l)))
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("delete_lecture", role: .destructive) { confirmDelete = true }
+                Button(role: .destructive) { confirmRemove = true } label: { Label("remove_lecture", systemImage: "trash") }
+                    .disabled(live)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if !paragraphs.isEmpty {
+                    ShareLink(item: Transcript.plainText(title: l.title, paragraphs)) { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel(Text("share_text"))
+                }
+                Menu {
+                    Button { newTitle = l.title; renaming = true } label: { Label("rename", systemImage: "pencil") }
+                    if !paragraphs.isEmpty {
+                        Button { fixing = true } label: { Label("fix_word", systemImage: "character.cursor.ibeam") }
+                        Button { UIPasteboard.general.string = Transcript.plainText(title: l.title, paragraphs) } label: {
+                            Label("copy_text", systemImage: "doc.on.doc")
+                        }
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(Text("more"))
             }
         }
         .alert("rename", isPresented: $renaming) {
@@ -92,33 +116,48 @@ struct LectureView: View {
         }
         .sheet(item: $editing) { p in EditParagraphView(lectureId: id, paragraph: p) { reload() } }
         .sheet(isPresented: $fixing) { FixWordView(lectureId: id, paragraphs: paragraphs) { reload() } }
-        .confirmationDialog("delete_title", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("delete_yes", role: .destructive) { store.delete(id); dismiss() }
-        } message: { Text("delete_text") }
+        .confirmationDialog("remove_title", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("remove", role: .destructive) { store.delete(id); dismiss() }
+        } message: { Text("remove_text") }
     }
 
-    @ViewBuilder private func transcriptionControls(_ l: Lecture) -> some View {
+    @ViewBuilder private func transcriptionSection(_ l: Lecture) -> some View {
         if live {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(LocalizedStringKey(tr.state.loadingModel ? "tr_preparing" : "tr_running")).font(.headline)
-                ProgressView(value: tr.state.progress)
-                if let r = tr.state.remainingSec {
-                    Text(String(format: NSLocalizedString("tr_remaining", comment: ""), minutes(r))).font(.footnote)
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(LocalizedStringKey(tr.state.loadingModel ? "tr_preparing" : "tr_running")).font(.headline)
+                    ProgressView(value: tr.state.progress)
+                        .accessibilityValue(Text("\(Int(tr.state.progress * 100))%"))
+                    if let r = tr.state.remainingSec {
+                        Text(String(format: NSLocalizedString("tr_remaining", comment: ""), minutes(r))).font(.footnote)
+                    }
+                    Text("tr_keep_open").font(.footnote).foregroundStyle(.secondary)
                 }
-                Text("tr_keep_open").font(.footnote).foregroundStyle(.secondary)
                 Button("tr_stop", role: .destructive) { tr.cancel() }
             }
         } else if l.status != .transcribed && l.hasAudio {
-            VStack(alignment: .leading, spacing: 8) {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("tr_title").font(.headline)
+                    Text("tr_info").font(.subheadline).foregroundStyle(.secondary)
+                }
                 Button {
                     tr.start(id)
                 } label: {
-                    Text(LocalizedStringKey(l.transcribedMs > 0 ? "tr_resume" : "tr_start")).frame(maxWidth: .infinity)
+                    Text(LocalizedStringKey(l.transcribedMs > 0 ? "tr_resume" : "tr_start")).bold().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.isReady || tr.state.running)
-                if !model.isReady { Text("tr_model_wait").font(.footnote).foregroundStyle(.secondary) }
-                else if tr.state.running { Text("tr_other_running").font(.footnote).foregroundStyle(.secondary) }
+                if !model.isReady {
+                    if model.state == .needsConsent {
+                        Text("tr_model_needed").font(.footnote).foregroundStyle(.secondary)
+                        Button("model_download") { model.accept() }
+                    } else {
+                        Text("tr_model_wait").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else if tr.state.running {
+                    Text("tr_other_running").font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -133,9 +172,10 @@ struct LectureView: View {
 }
 
 func minutes(_ sec: Int64) -> String {
-    sec < 3600
-        ? String(format: NSLocalizedString("minutes", comment: ""), max(1, Int((sec + 30) / 60)))
-        : String(format: NSLocalizedString("hours_minutes", comment: ""), Int(sec / 3600), Int((sec % 3600 + 30) / 60))
+    let f = DateComponentsFormatter()
+    f.unitsStyle = .full
+    f.allowedUnits = sec < 3600 ? [.minute] : [.hour, .minute]
+    return f.string(from: Double(max(60, (sec + 30) / 60 * 60))) ?? ""
 }
 
 // ---- Audio player ----
@@ -153,6 +193,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         player = try? AVAudioPlayer(contentsOf: url)
         player?.delegate = self
     }
+
+    var available: Bool { player != nil }
 
     func toggle() {
         guard let p = player else { return }
@@ -200,13 +242,19 @@ struct PlayerRow: View {
     let durationMs: Int64
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             Button { player.toggle() } label: {
-                Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill").font(.largeTitle)
+                Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.largeTitle)
+                    .frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(LocalizedStringKey(player.playing ? "pause" : "listen"))
-            Text("\(formatDuration(player.positionMs)) / \(formatDuration(durationMs))").monospacedDigit()
+            .disabled(!player.available)
+            .accessibilityLabel(Text(LocalizedStringKey(player.playing ? "pause" : "listen")))
+            Text("\(formatDuration(player.positionMs)) / \(formatDuration(durationMs))")
+                .monospacedDigit()
+                .accessibilityLabel(Text(String(format: NSLocalizedString("position_of", comment: ""),
+                                                spokenDuration(player.positionMs), spokenDuration(durationMs))))
         }
         .onAppear { player.load(url) }
     }
@@ -224,7 +272,7 @@ struct EditParagraphView: View {
     var body: some View {
         NavigationStack {
             TextEditor(text: $text)
-                .padding()
+                .padding(.horizontal)
                 .navigationTitle(clock(paragraph.startMs))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -263,11 +311,16 @@ struct FixWordView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("fix_find", text: $find).autocorrectionDisabled()
-                TextField("fix_replace", text: $replacement).autocorrectionDisabled()
-                let n = Transcript.countMatches(paragraphs, find: find)
-                if !find.isEmpty {
-                    Text(String(format: NSLocalizedString("fix_count", comment: ""), n)).foregroundStyle(.secondary)
+                Section {
+                    TextField("fix_find", text: $find).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    TextField("fix_replace", text: $replacement).autocorrectionDisabled().textInputAutocapitalization(.never)
+                } footer: {
+                    if !find.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text(String.localizedStringWithFormat(NSLocalizedString("fix_count", comment: ""),
+                                                              Transcript.countMatches(paragraphs, find: find)))
+                    } else {
+                        Text("fix_info")
+                    }
                 }
             }
             .navigationTitle("fix_word")

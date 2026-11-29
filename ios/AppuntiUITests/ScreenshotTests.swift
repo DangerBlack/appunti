@@ -26,6 +26,11 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "1-first-launch")
         app.terminate()
 
+        app = launch("-demoDownloading")
+        sleep(2)
+        shot(app, "1b-downloading")
+        app.terminate()
+
         app = launch("-demo")
         let partial = app.descendants(matching: .any)["lecture-20261127-103000"]
         XCTAssertTrue(partial.waitForExistence(timeout: 10))
@@ -42,6 +47,12 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         sleep(1)
         shot(app, "5-lecture-transcribed-bottom")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let about = app.buttons["about"]
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
+        about.tap()
+        sleep(2)
+        shot(app, "7-about")
         app.terminate()
 
         app = launch("-demoRecording")

@@ -3,8 +3,9 @@ import Foundation
 /// Lecture store, as on Android: one private folder per lecture (Application Support/lezioni/<id>/)
 /// with meta.json, segments.jsonl (chunked transcript) and corrections.
 ///
-/// The audio (the only copy) and copies of the texts live in Documents/<lecture title>/, which the
-/// Files app shows under "On My iPhone › Appunti".
+/// The audio (the only copy) and copies of the texts live in Documents/<folder>/, which the
+/// Files app shows under "On My iPhone › Appunti". Each lecture has its own folder (stored in
+/// meta.json), so two lectures with the same title never share files.
 final class LectureStore: ObservableObject {
     static let shared = LectureStore()
 
@@ -44,6 +45,10 @@ final class LectureStore: ObservableObject {
         return try? JSONDecoder().decode(Lecture.self, from: data)
     }
 
+    private func readAll() -> [Lecture] {
+        ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).compactMap { read($0) }
+    }
+
     func get(_ id: String) -> Lecture? {
         lock.lock(); defer { lock.unlock() }
         return read(id)
@@ -69,6 +74,7 @@ final class LectureStore: ObservableObject {
     }
 
     func create(title: String? = nil) -> Lecture {
+        lock.lock(); defer { lock.unlock() }
         let now = Date()
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
@@ -76,7 +82,9 @@ final class LectureStore: ObservableObject {
         var id = fmt.string(from: now)
         var n = 1
         while fm.fileExists(atPath: dir(id).path) { id = fmt.string(from: now) + "-\(n)"; n += 1 }
-        let l = Lecture(id: id, title: title ?? Self.defaultTitle(now), createdAt: Int64(now.timeIntervalSince1970 * 1000))
+        let t = title.map(Self.cleanTitle).flatMap { $0.isEmpty ? nil : $0 } ?? Self.defaultTitle(now)
+        var l = Lecture(id: id, title: t, createdAt: Int64(now.timeIntervalSince1970 * 1000))
+        l.folder = uniqueFolder(for: t, excluding: id)
         save(l)
         return l
     }
@@ -94,15 +102,40 @@ final class LectureStore: ObservableObject {
         return String(format: NSLocalizedString("default_title", comment: ""), f.string(from: date))
     }
 
-    // ---- Documents/<title>/ ----
+    static func cleanTitle(_ t: String) -> String {
+        String(t.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+    }
+
+    // ---- Documents/<folder>/ ----
+
+    /// A safe file name from a title: no path separators or reserved characters, no leading dots.
+    static func safeName(_ title: String) -> String {
+        let bad = CharacterSet(charactersIn: "\\/:*?\"<>|").union(.newlines).union(.controlCharacters)
+        var s = title.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
+        while s.hasPrefix(".") { s.removeFirst() }
+        return String(s.trimmingCharacters(in: .whitespaces).prefix(80))
+    }
 
     func folderName(_ l: Lecture) -> String {
-        let bad = CharacterSet(charactersIn: "\\/:*?\"<>|")
-        let clean = l.title.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
-        return clean.isEmpty ? l.id : String(clean.prefix(80))
+        if let f = l.folder, !f.isEmpty { return f }
+        let s = Self.safeName(l.title)
+        return s.isEmpty ? l.id : s
     }
 
     func folder(_ l: Lecture) -> URL { documents.appendingPathComponent(folderName(l), isDirectory: true) }
+
+    /// A folder name for [title] that no other lecture uses and that does not exist yet.
+    private func uniqueFolder(for title: String, excluding id: String) -> String {
+        let base = Self.safeName(title).isEmpty ? id : Self.safeName(title)
+        let used = Set(readAll().filter { $0.id != id }.map { folderName($0) })
+        var name = base
+        var n = 2
+        while used.contains(name) || fm.fileExists(atPath: documents.appendingPathComponent(name).path) {
+            name = "\(base) (\(n))"
+            n += 1
+        }
+        return name
+    }
 
     func audioURL(_ l: Lecture) -> URL? {
         if !l.audioUri.isEmpty { return documents.appendingPathComponent(l.audioUri) }
@@ -110,14 +143,15 @@ final class LectureStore: ObservableObject {
         return nil
     }
 
-    /// Moves the recorded audio out of the private folder into Documents/<title>/<title>.<ext>.
+    /// Moves the recorded audio out of the private folder into Documents/<folder>/<folder>.<ext>.
     func moveAudioToDocuments(_ id: String) {
         guard let l = get(id), !l.audioFile.isEmpty else { return }
         let src = dir(id).appendingPathComponent(l.audioFile)
         guard fm.fileExists(atPath: src.path) else { return }
-        let dest = uniqueAudioURL(l, ext: src.pathExtension)
+        let dest = folder(l).appendingPathComponent("\(folderName(l)).\(src.pathExtension)")
         do {
             try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? fm.removeItem(at: dest)
             try fm.moveItem(at: src, to: dest)
             update(id) { $0.audioFile = ""; $0.audioUri = self.relative(dest) }
         } catch {
@@ -125,23 +159,14 @@ final class LectureStore: ObservableObject {
         }
     }
 
-    /// Copies an audio file chosen by the user into Documents/<title>/.
+    /// Copies an audio file chosen by the user into Documents/<folder>/.
     func importAudio(_ l: Lecture, from src: URL) throws -> String {
-        let dest = uniqueAudioURL(l, ext: src.pathExtension.isEmpty ? "m4a" : src.pathExtension.lowercased())
+        let ext = src.pathExtension.isEmpty ? "m4a" : src.pathExtension.lowercased()
+        let dest = folder(l).appendingPathComponent("\(folderName(l)).\(ext)")
         try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: dest)
         try fm.copyItem(at: src, to: dest)
         return relative(dest)
-    }
-
-    private func uniqueAudioURL(_ l: Lecture, ext: String) -> URL {
-        let name = folderName(l)
-        var url = folder(l).appendingPathComponent("\(name).\(ext)")
-        var n = 1
-        while fm.fileExists(atPath: url.path) {
-            url = folder(l).appendingPathComponent("\(name) (\(n)).\(ext)")
-            n += 1
-        }
-        return url
     }
 
     private func relative(_ url: URL) -> String {
@@ -166,31 +191,33 @@ final class LectureStore: ObservableObject {
         }
     }
 
-    /// Renames the lecture and its Documents folder (audio and texts follow).
+    /// Renames the lecture. Only this lecture's own files move to a folder named after the new title.
     func rename(_ id: String, to title: String) {
-        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, let old = get(id) else { return }
+        lock.lock(); defer { lock.unlock() }
+        let t = Self.cleanTitle(title)
+        guard !t.isEmpty, let old = get(id), t != old.title else { return }
         var new = old
         new.title = t
-        let oldFolder = folder(old), newFolder = folder(new)
-        let oldName = folderName(old), newName = folderName(new)
-        if oldFolder != newFolder, fm.fileExists(atPath: oldFolder.path), !fm.fileExists(atPath: newFolder.path) {
+        let oldFolder = folder(old)
+        let oldName = folderName(old)
+        let newName = uniqueFolder(for: t, excluding: id)
+        if newName != oldName {
+            new.folder = newName
+            let newFolder = folder(new)
             do {
-                try fm.moveItem(at: oldFolder, to: newFolder)
-                // Files named after the lecture follow the new name
-                for f in (try? fm.contentsOfDirectory(atPath: newFolder.path)) ?? [] where f.hasPrefix(oldName) {
-                    try? fm.moveItem(at: newFolder.appendingPathComponent(f),
-                                     to: newFolder.appendingPathComponent(newName + f.dropFirst(oldName.count)))
+                try fm.createDirectory(at: newFolder, withIntermediateDirectories: true)
+                if let audio = audioURL(old), !old.audioUri.isEmpty, fm.fileExists(atPath: audio.path) {
+                    let dest = newFolder.appendingPathComponent("\(newName).\(audio.pathExtension)")
+                    try fm.moveItem(at: audio, to: dest)
+                    new.audioUri = relative(dest)
                 }
-                if !new.audioUri.isEmpty {
-                    let file = (new.audioUri as NSString).lastPathComponent
-                    let renamed = file.hasPrefix(oldName) ? newName + file.dropFirst(oldName.count) : file
-                    new.audioUri = newName + "/" + renamed
-                }
+                // The text copies are written again below under the new name
+                for ext in ["txt", "srt"] { try? fm.removeItem(at: oldFolder.appendingPathComponent("\(oldName).\(ext)")) }
+                if (try? fm.contentsOfDirectory(atPath: oldFolder.path))?.isEmpty == true { try? fm.removeItem(at: oldFolder) }
             } catch {
-                NSLog("rename folder: \(error)")
-                new = old
-                new.title = t
+                NSLog("rename: \(error)")
+                new.folder = old.folder ?? oldName
+                new.audioUri = old.audioUri
             }
         }
         save(new)

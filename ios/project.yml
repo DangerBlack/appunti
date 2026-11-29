@@ -34,6 +34,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Appunti
         OTHER_LDFLAGS: ["-ObjC"]
+        CODE_SIGN_ENTITLEMENTS: Appunti/Appunti.entitlements
     info:
       path: Appunti/Info.plist
       properties:
@@ -43,8 +44,12 @@ targets:
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Transcription needs a 64-bit device with a recent chip (A12 or later).
+        UIRequiredDeviceCapabilities: [arm64]
         UIBackgroundModes: [audio]
-        NSMicrophoneUsageDescription: "Appunti records the lecture with the microphone. The audio stays on your iPhone."
+        # iOS 26 BGContinuedProcessingTask for transcription (TranscriptionController.taskPrefix)
+        BGTaskSchedulerPermittedIdentifiers: ["org.appunti.app.transcribe.*"]
+        NSMicrophoneUsageDescription: "Appunti records your lectures with the microphone. The audio stays on this device."
         # Documents (lecture folders with audio and transcripts) is visible in the Files app.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

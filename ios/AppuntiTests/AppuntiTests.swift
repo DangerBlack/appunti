@@ -33,7 +33,7 @@ final class TranscriberTests: XCTestCase {
         guard let dir = env["MODEL_DIR"], let speech = env["SPEECH_FILE"], let expected = env["SPEECH_EXPECTED"] else {
             throw XCTSkip("MODEL_DIR / SPEECH_FILE / SPEECH_EXPECTED not set")
         }
-        let tr = Transcriber(modelDir: URL(fileURLWithPath: dir), threads: 2)
+        let tr = try Transcriber(modelDir: URL(fileURLWithPath: dir), threads: 2)
         var segments: [Segment] = []
         var last: Int64 = 0
         try tr.run(url: URL(fileURLWithPath: speech), fromSample: 0, isCancelled: { false },
