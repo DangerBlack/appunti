@@ -217,7 +217,7 @@ struct LectureRow: View {
                     Label(String(format: NSLocalizedString("status_partial", comment: ""), Int(lecture.progress * 100)),
                           systemImage: "pause.circle").font(.caption).foregroundStyle(.orange)
                 } else {
-                    Label("status_todo", systemImage: "text.badge.plus").font(.caption).foregroundStyle(.orange)
+                    Label("status_todo", systemImage: "waveform").font(.caption).foregroundStyle(.orange)
                 }
             }
         }

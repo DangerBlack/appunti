@@ -147,8 +147,8 @@ struct LectureView: View {
                     Text(LocalizedStringKey(l.transcribedMs > 0 ? "tr_resume" : "tr_start")).bold().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!model.isReady || tr.state.running)
-                if !model.isReady {
+                .disabled(model.state != .ready || tr.state.running)
+                if model.state != .ready {
                     if model.state == .needsConsent {
                         Text("tr_model_needed").font(.footnote).foregroundStyle(.secondary)
                         Button("model_download") { model.accept() }

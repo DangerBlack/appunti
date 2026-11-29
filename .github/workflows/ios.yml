@@ -134,7 +134,7 @@ jobs:
           ls "$app"/*.txt
           plutil -p "$app/Info.plist" | grep -E "BGTask|UIBackgroundModes|NSMicrophone|UIRequiredDevice" -A2
           # Required-reason APIs referenced by the binary (must be covered by PrivacyInfo.xcprivacy)
-          nm -u "$app/Appunti" | grep -E "_(stat|fstat|lstat|getattrlist|statfs|fstatfs|mach_absolute_time)\$?$|NSUserDefaults|systemUptime|volumeAvailableCapacity" | sort -u || true
+          nm -u "$app/Appunti" | grep -E "_(stat|fstat|lstat|getattrlist|statfs|fstatfs|mach_absolute_time)(\$INODE64)?$|NSUserDefaults|systemUptime|volumeAvailableCapacity" | sort -u || true
 
       - name: Upload test log
         if: always()

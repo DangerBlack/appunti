@@ -13,7 +13,7 @@ struct AppuntiApp: App {
                 .environmentObject(ModelStore.shared)
                 .environmentObject(Recorder.shared)
                 .environmentObject(TranscriptionController.shared)
-                .tint(.appRed)
+                .tint(.appTint)
         }
         .onChange(of: phase) { _, p in
             // If a download failed, retry as soon as the app returns to the foreground
@@ -67,8 +67,10 @@ enum Recovery {
 }
 
 extension Color {
-    /// The app's red (#D32F2F), slightly lighter in dark mode for contrast on black.
-    static let appRed = Color(UIColor { t in
+    /// The app's red (#D32F2F): fills behind white text (contrast 5:1).
+    static let appRed = Color(red: 0xD3 / 255, green: 0x2F / 255, blue: 0x2F / 255)
+    /// Tint for red text and icons: lighter in dark mode for contrast on black.
+    static let appTint = Color(UIColor { t in
         t.userInterfaceStyle == .dark
             ? UIColor(red: 0xEF / 255, green: 0x53 / 255, blue: 0x50 / 255, alpha: 1)
             : UIColor(red: 0xD3 / 255, green: 0x2F / 255, blue: 0x2F / 255, alpha: 1)
