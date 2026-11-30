@@ -35,19 +35,41 @@ or the per-app language (Android 13+).
 
 The model (~670 MB) is not bundled in the APK: the app downloads it on first launch
 (Wi-Fi only, or over mobile data if the user taps "Download now with mobile data") from
-`MODEL_BASE_URL` in `app/build.gradle.kts`, and verifies size and SHA-256 (`asr/ModelStore.kt`).
+`baseUrl` in [`shared/models.json`](shared/models.json), and verifies size and SHA-256 (`asr/ModelStore.kt`).
 To populate your own mirror:
 
 ```bash
-scripts/fetch-models.sh /path/to/models   # then upload the folder to MODEL_BASE_URL
+scripts/fetch-models.sh /path/to/models   # then upload the folder to baseUrl
 ```
+
+## Repository layout
+
+- `android/` – the Android app (Gradle project)
+- `ios/` – the iOS app (SwiftUI, work in progress)
+- `shared/` – data both apps use (the speech model manifest)
+- `fastlane/` – store listing, screenshots and changelogs (Google Play, F-Droid)
+- `scripts/` – dependency download and release signing
+- `docs/` – privacy policy and screenshots
+- `website/` – the product page, published to GitHub Pages by `.github/workflows/website.yml`
 
 ## Build
 
 ```bash
 scripts/fetch-deps.sh                # downloads the sherpa-onnx AAR (checksum verified)
+cd android
 ./gradlew assembleRelease            # APK for arm64 phones
 ./gradlew assembleDebug -Pemulator   # also includes x86_64 for the emulator
+```
+
+### iOS (work in progress)
+
+Needs a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen); CI builds and tests it
+on GitHub's macOS runners (`.github/workflows/ios.yml`).
+
+```bash
+scripts/fetch-ios-deps.sh            # builds sherpa-onnx for iOS from source (~20 min, once)
+cd ios && xcodegen generate          # creates Appunti.xcodeproj
+open Appunti.xcodeproj
 ```
 
 Phone requirements: Android 10+, 64-bit, ~1 GB free, 6 GB RAM recommended
@@ -55,9 +77,10 @@ Phone requirements: Android 10+, 64-bit, ~1 GB free, 6 GB RAM recommended
 
 ## Releases
 
-Pushing a tag `vX.Y.Z` that matches `versionName` runs `.github/workflows/release.yml`,
-which builds the APK, signs it with `scripts/sign-release.sh` and attaches it to a GitHub release.
-Releases use APK Signature Scheme v3 key rotation: `signing/lineage.bin` links the release key
+Pushing a tag `vX.Y.Z` that matches `versionName` (in `android/app/build.gradle.kts`) runs `.github/workflows/release.yml`,
+which builds the APK, signs it with `scripts/sign-release.sh` and attaches it to a GitHub release;
+the signed App Bundle for Google Play is attached to the workflow run.
+Releases use APK Signature Scheme v3 key rotation: `android/signing/lineage.bin` links the release key
 to the key used for the first builds, so updates install over older versions.
 Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`.
 

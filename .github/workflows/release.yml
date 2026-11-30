@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.7.0 (matching versionName in app/build.gradle.kts)
+# Push a tag like v0.7.0 (matching versionName in android/app/build.gradle.kts)
 # to build a signed APK and publish it as a GitHub release. The signed App Bundle
 # for Google Play is attached to the workflow run as an artifact.
 on:
@@ -27,7 +27,7 @@ jobs:
       - name: Check tag matches versionName
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version"
             exit 1
@@ -53,9 +53,10 @@ jobs:
           APPUNTI_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           APPUNTI_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          ./gradlew --no-daemon assembleRelease bundleRelease -Punsigned
-          scripts/sign-release.sh app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/app-release.apk"
-          scripts/sign-bundle.sh app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/app-release.aab"
+          (cd android && ./gradlew --no-daemon assembleRelease bundleRelease -Punsigned)
+          out=android/app/build/outputs
+          scripts/sign-release.sh $out/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/app-release.apk"
+          scripts/sign-bundle.sh $out/bundle/release/app-release.aab "$RUNNER_TEMP/app-release.aab"
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/')

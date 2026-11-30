@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,8 +17,12 @@ android {
         versionCode = 13
         versionName = "0.8.1"
 
-        // Where the app downloads the speech model on first launch.
-        buildConfigField("String", "MODEL_BASE_URL", "\"https://cdn.s3.cubbit.eu/models\"")
+        // Speech model downloaded on first launch: shared/models.json (also used by the iOS app).
+        @Suppress("UNCHECKED_CAST")
+        val models = JsonSlurper().parse(rootDir.resolve("../shared/models.json")) as Map<String, Any>
+        val files = (models["files"] as List<Map<String, Any>>).joinToString(";") { "${it["path"]}|${it["size"]}|${it["sha256"]}" }
+        buildConfigField("String", "MODEL_BASE_URL", "\"${models["baseUrl"]}\"")
+        buildConfigField("String", "MODEL_FILES", "\"$files\"")
 
         ndk {
             // 64-bit phones only. For the emulator: ./gradlew assembleDebug -Pemulator

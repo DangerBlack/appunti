@@ -37,14 +37,11 @@ sealed interface ModelState {
 object ModelStore {
     data class ModelFile(val path: String, val size: Long, val sha256: String)
 
-    /** Relative paths, both on the server (BuildConfig.MODEL_BASE_URL) and on the phone. */
-    val FILES = listOf(
-        ModelFile("parakeet/encoder.int8.onnx", 652_282_294, "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479"),
-        ModelFile("parakeet/decoder.int8.onnx", 11_845_274, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"),
-        ModelFile("parakeet/joiner.int8.onnx", 6_355_277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
-        ModelFile("parakeet/tokens.txt", 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
-        ModelFile("vad/silero_vad.onnx", 643_854, "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"),
-    )
+    /** Relative paths, both on the server (BuildConfig.MODEL_BASE_URL) and on the phone. From shared/models.json. */
+    val FILES = BuildConfig.MODEL_FILES.split(';').map { e ->
+        val (path, size, sha) = e.split('|')
+        ModelFile(path, size.toLong(), sha)
+    }
     val TOTAL = FILES.sumOf { it.size }
 
     private val _state = MutableStateFlow<ModelState>(ModelState.Checking)
