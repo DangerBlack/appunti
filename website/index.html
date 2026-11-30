@@ -341,8 +341,8 @@ footer .links a:hover { color: var(--ink); }
   <div class="recorder" id="recorder">
     <div class="ring"></div><div class="ring"></div><div class="ring"></div>
     <div class="rec-time num" aria-hidden="true"><b></b><span id="rec-time">0:00</span></div>
-    <button class="big-rec" id="big-rec" aria-label="Record: try it with your voice"><span class="lbl">Record</span><span class="stop"></span></button>
-    <div class="scribble hand" aria-hidden="true">go on, say something
+    <button class="big-rec" id="big-rec" aria-label="Record"><span class="lbl">Record</span><span class="stop"></span></button>
+    <div class="scribble hand" aria-hidden="true">go on, press it
       <svg viewBox="0 0 90 70"><path d="M70 4 C 60 30, 40 46, 12 56"/><path d="M12 56 L 26 46 M12 56 L 28 62"/></svg>
     </div>
     <p class="rec-note" id="rec-note" aria-live="polite"></p>
@@ -544,31 +544,16 @@ function navState() {
 /* ---------------- 1. the Record button: it really listens, locally ---------------- */
 const recorder = $("recorder"), rings = [...recorder.querySelectorAll(".ring")], note = $("rec-note");
 let rec = null;
-async function startRec() {
+function startRec() {
   recorder.classList.add("recording", "used");
   $("big-rec").setAttribute("aria-label", "Stop");
   const t0 = performance.now();
-  let analyser = null, stream = null, ctx = null;
-  try {
-    // Only to move the rings with your voice: the audio is never stored or sent.
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    ctx = new AudioContext();
-    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    note.textContent = "That's you. Nothing leaves this page.";
-  } catch { note.textContent = "Recording… (imagine a lecturer here)"; }
-  const data = new Uint8Array(512);
+  note.textContent = "Recording… (imagine a lecturer here)";
   const lv = [0, 0, 0];
-  rec = { stream, ctx, raf: 0 };
+  rec = { raf: 0 };
   (function loop(now) {
-    let level;
-    if (analyser) {
-      analyser.getByteTimeDomainData(data);
-      let sum = 0; for (const v of data) sum += (v - 128) ** 2;
-      level = clamp(Math.sqrt(sum / data.length) / 28);
-    } else {
-      level = clamp(0.35 + 0.35 * Math.sin(now / 160) * Math.sin(now / 410) + Math.random() * 0.2);
-    }
+    // A made-up voice: the page never asks for the microphone.
+    const level = clamp(0.35 + 0.35 * Math.sin(now / 160) * Math.sin(now / 410) + Math.random() * 0.2);
     lv[0] += (level - lv[0]) * 0.5; lv[1] += (lv[0] - lv[1]) * 0.18; lv[2] += (lv[1] - lv[2]) * 0.08;
     rings.forEach((r, i) => { r.style.setProperty("--s", 1 + (i + 1) * 0.16 + lv[i] * (0.5 + i * 0.35)); r.style.setProperty("--o", 0.5 + lv[i] * 0.5); });
     const s = (now - t0) / 1000;
@@ -578,12 +563,10 @@ async function startRec() {
 }
 function stopRec() {
   cancelAnimationFrame(rec.raf);
-  rec.stream?.getTracks().forEach(t => t.stop());
-  rec.ctx?.close();
   rec = null;
   recorder.classList.remove("recording");
   rings.forEach(r => { r.style.removeProperty("--s"); r.style.removeProperty("--o"); });
-  $("big-rec").setAttribute("aria-label", "Record: try it with your voice");
+  $("big-rec").setAttribute("aria-label", "Record");
   note.textContent = "Now watch it become text ↓";
   // Every recording gets its transcript: scroll down and transcribe again from the start.
   setTimeout(() => {
