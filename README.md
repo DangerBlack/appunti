@@ -50,6 +50,7 @@ scripts/fetch-models.sh /path/to/models   # then upload the folder to baseUrl
 - `fastlane/` – store listing, screenshots and changelogs (Google Play, F-Droid)
 - `scripts/` – dependency download and release signing
 - `docs/` – privacy policy and screenshots
+- `website/` – the product page, published to GitHub Pages by `.github/workflows/website.yml`
 
 ## Build
 

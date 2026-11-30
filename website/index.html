@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Appunti — listen, it takes the notes</title>
+<meta name="description" content="Appunti records your lectures and turns them into text right on your phone. Offline, private, free and open source. For Android and iPhone.">
+<meta property="og:title" content="Appunti — listen, it takes the notes">
+<meta property="og:description" content="Records lectures and turns them into text on your phone. Offline, private, free and open source.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#d32f2f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* The app's identity: its red, white, and the system greys of the phone. */
+:root {
+  --red: #d32f2f;
+  --red-2: #b71c1c;
+  --on-red: #fff;
+  --bg: #fff;
+  --bg-2: #f2f2f7;
+  --card: #fff;
+  --ink: #1c1c1e;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --green: #34c759;
+  --orange: #ff9500;
+  --accent: var(--red);
+  --max: 1180px;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000;
+    --bg-2: #111113;
+    --card: #1c1c1e;
+    --ink: #f5f5f7;
+    --muted: #98989f;
+    --line: #2c2c2e;
+    --accent: #ff5148;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+a { color: var(--accent); text-decoration: none; }
+img { display: block; max-width: 100%; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: var(--red); color: #fff; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hand { font-family: var(--hand); font-weight: 700; }
+
+/* ================= nav ================= */
+nav { position: fixed; inset: 0 0 auto; z-index: 50; color: var(--on-red); transition: background .3s, color .3s, box-shadow .3s; }
+nav.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink); box-shadow: 0 1px 0 var(--line); backdrop-filter: saturate(1.8) blur(18px); -webkit-backdrop-filter: saturate(1.8) blur(18px); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: inherit; letter-spacing: -0.02em; }
+.brand svg { width: 32px; height: 32px; border-radius: 8px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
+nav.solid .brand svg { box-shadow: none; }
+.nav-right { display: flex; align-items: center; gap: 28px; }
+.nav-right a { color: inherit; opacity: .8; font-weight: 600; font-size: 15px; }
+.nav-right a:hover { opacity: 1; }
+.nav-right a.get { opacity: 1; padding: 8px 16px; border-radius: 999px; background: var(--on-red); color: var(--red); }
+nav.solid .nav-right a.get { background: var(--red); color: #fff; }
+
+/* ================= 1. hero: a red notebook page with the Record button ================= */
+.hero {
+  position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate;
+  background: var(--red); color: var(--on-red);
+  display: grid; grid-template-columns: 1.25fr .75fr; align-items: center; gap: 40px;
+  padding: 100px max(28px, calc((100vw - var(--max)) / 2 + 28px)) 70px;
+}
+.hero::before {          /* ruled lines and the margin of a notebook page */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 64px, rgba(255,255,255,.28) 64px, rgba(255,255,255,.28) 66px, transparent 66px),
+    repeating-linear-gradient(180deg, transparent 0 41px, rgba(255,255,255,.09) 41px 42px);
+}
+.hero .eyebrow { display: inline-flex; gap: 10px; align-items: center; font-weight: 700; font-size: 14px; letter-spacing: .02em; padding: 7px 14px; border-radius: 999px; background: rgba(0,0,0,.14); }
+.hero h1 { font-size: clamp(52px, 7.2vw, 116px); line-height: .9; letter-spacing: -0.06em; font-weight: 900; margin: 26px 0 26px; }
+.hero h1 span { display: block; }
+.hero h1 .soft { opacity: .62; }
+.hero p.sub { font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; max-width: 520px; margin: 0 0 30px; opacity: .92; }
+.hero .facts { display: flex; gap: 10px; flex-wrap: wrap; }
+.hero .facts span { font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.45); }
+
+.recorder { position: relative; display: grid; place-items: center; aspect-ratio: 1; width: min(520px, 100%); justify-self: center; }
+.ring { position: absolute; inset: 22%; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); transform: scale(var(--s, 1)); opacity: var(--o, .35); transition: transform .08s linear, opacity .3s; pointer-events: none; }
+.ring:nth-child(2) { border-color: rgba(255,255,255,.32); }
+.ring:nth-child(3) { border-color: rgba(255,255,255,.18); }
+.big-rec {
+  position: relative; z-index: 2; width: 44%; aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer;
+  background: #fff; color: var(--red); font: 800 clamp(22px, 2.6vw, 34px) var(--sans); letter-spacing: -0.02em;
+  box-shadow: 0 30px 70px -20px rgba(80,0,0,.55), inset 0 -6px 0 rgba(0,0,0,.06);
+  transition: transform .18s cubic-bezier(.3,1.6,.6,1), box-shadow .2s;
+  display: grid; place-items: center; -webkit-tap-highlight-color: transparent;
+}
+.big-rec:hover { transform: scale(1.04); }
+.big-rec:active { transform: scale(.96); }
+.big-rec:focus-visible { outline: 4px solid #fff; outline-offset: 8px; }
+.big-rec .stop { display: none; width: 30%; aspect-ratio: 1; border-radius: 14%; background: var(--red); }
+.recording .big-rec .lbl { display: none; }
+.recording .big-rec .stop { display: block; }
+.rec-time { position: absolute; top: 4%; left: 50%; transform: translateX(-50%); font-weight: 300; font-size: clamp(36px, 4vw, 54px); letter-spacing: -0.02em; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.rec-time b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #fff; margin-right: 12px; vertical-align: 6px; animation: blink 1.1s infinite; }
+.recording .rec-time { opacity: 1; }
+.rec-note { position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); width: 100%; text-align: center; font-size: 15px; font-weight: 600; opacity: .9; min-height: 1.5em; }
+.scribble { position: absolute; z-index: 3; right: -2%; top: 14%; font-size: clamp(26px, 2.6vw, 34px); transform: rotate(-8deg); line-height: 1; pointer-events: none; transition: opacity .3s; }
+.scribble svg { display: block; width: 90px; height: 70px; margin: 2px 0 0 10px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.recording .scribble, .used .scribble { opacity: 0; }
+@keyframes blink { 50% { opacity: .25; } }
+.cue { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; opacity: .7; animation: bob 2.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translate(-50%, 6px); } }
+
+/* ================= 2. sound becomes text (scroll-driven) ================= */
+.scribe { position: relative; height: 340vh; background: var(--bg); }
+.scribe .pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 84px 0 34px; overflow: hidden; }
+.scribe .head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: clamp(18px, 3vh, 34px); }
+.kicker { font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+h2 { font-size: clamp(36px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.05em; font-weight: 900; margin: 10px 0 0; }
+.scribe h2 { min-height: 1em; transition: opacity .25s; }
+.scribe .sub { color: var(--muted); font-size: 18px; margin: 10px 0 0; transition: opacity .25s; }
+.langs { display: flex; gap: 6px; }
+.langs button { border: 1.5px solid var(--line); background: var(--card); color: var(--muted); font: 700 13px var(--sans); padding: 7px 11px; border-radius: 999px; cursor: pointer; }
+.langs button:hover { color: var(--ink); }
+.langs button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+
+.sheet { position: relative; font-size: clamp(18px, 2.25vw, 30px); line-height: 1.62; letter-spacing: -0.01em; font-weight: 500; }
+.sheet .para { display: grid; grid-template-columns: 5.2em 1fr; gap: 0 .6em; margin: 0 0 .35em; }
+.sheet time { font-size: .52em; font-weight: 700; color: var(--accent); padding-top: .9em; opacity: 0; transform: translateX(-8px); transition: opacity .4s, transform .4s; }
+.sheet .para.on time { opacity: 1; transform: none; }
+.c { position: relative; color: transparent; transition: color .22s; }
+.c::before {
+  content: ""; position: absolute; left: 50%; top: 52%; width: max(2.5px, .13em); height: calc(var(--a) * 1.3em);
+  background: var(--red); border-radius: 1em; transform: translate(-50%, -50%);
+  transition: transform .28s cubic-bezier(.5,0,.3,1), opacity .28s;
+}
+.c.on { color: var(--ink); }
+.c.on::before { transform: translate(-50%, -50%) scaleY(0); opacity: 0; }
+/* a box-shadow, not a pseudo-element: an absolutely positioned box would add a line break opportunity */
+.c.cur { box-shadow: 3px 0 0 var(--red); animation: caret .7s steps(2) infinite; }
+@keyframes caret { 50% { box-shadow: 3px 0 0 transparent; } }
+.margin-note { position: absolute; right: 0; bottom: -8px; color: var(--accent); font-size: clamp(22px, 2.2vw, 30px); transform: rotate(-3deg); opacity: 0; transition: opacity .5s; text-align: right; line-height: 1.05; }
+.margin-note.on { opacity: 1; }
+.meter { margin-top: clamp(14px, 3vh, 30px); height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: var(--red); }
+.meter-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+
+/* ================= 3. how: sticky phone ================= */
+.how { background: var(--bg-2); padding: 130px 0 90px; }
+.how .grid { display: grid; grid-template-columns: 1fr 380px; gap: 80px; margin-top: 10px; }
+.steps .step { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; opacity: .28; transition: opacity .45s; }
+.steps .step.active { opacity: 1; }
+.steps .step:first-child { min-height: 60vh; justify-content: flex-start; padding-top: 18vh; }
+.step .n { font-size: clamp(80px, 10vw, 140px); font-weight: 900; letter-spacing: -0.07em; line-height: .85; color: var(--red); }
+.step h3 { font-size: clamp(32px, 4vw, 52px); letter-spacing: -0.045em; line-height: 1.02; margin: 14px 0 14px; font-weight: 900; }
+.step p { font-size: 19px; color: var(--muted); max-width: 520px; margin: 0; }
+.step p b { color: var(--ink); font-weight: 600; }
+.step .m-shot { display: none; }
+.phone-col { position: relative; }
+.phone {
+  position: sticky; top: calc(50vh - 340px); width: 330px; height: 680px; margin-left: auto;
+  border-radius: 56px; padding: 12px; background: #1d1d1f;
+  box-shadow: 0 0 0 2px #3a3a3c, 0 60px 90px -40px rgba(0,0,0,.45), 0 30px 60px -30px rgba(211,47,47,.35);
+}
+.phone .screen { position: relative; height: 100%; border-radius: 45px; overflow: hidden; background: var(--bg); }
+.phone picture { position: absolute; inset: 0; opacity: 0; transform: scale(1.03); transition: opacity .5s, transform .6s; }
+.phone picture.on { opacity: 1; transform: none; }
+.phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.phone::before { content: ""; position: absolute; z-index: 2; top: 24px; left: 50%; width: 96px; height: 28px; border-radius: 20px; background: #000; transform: translateX(-50%); }
+
+/* ================= 4. airplane mode ================= */
+.offline { padding: 140px 0; background: var(--bg); text-align: center; transition: background .5s; }
+.offline .lede { font-size: 20px; color: var(--muted); max-width: 640px; margin: 18px auto 0; }
+.toggle-row { display: inline-flex; align-items: center; gap: 22px; margin-top: 54px; padding: 18px 22px 18px 26px; border-radius: 22px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 20px 50px -30px rgba(0,0,0,.25); }
+.toggle-row .plane { width: 40px; height: 40px; border-radius: 10px; background: var(--orange); display: grid; place-items: center; }
+.toggle-row .plane svg { width: 24px; height: 24px; fill: #fff; }
+.toggle-row label { font-size: 21px; font-weight: 600; cursor: pointer; }
+.switch { position: relative; width: 66px; height: 40px; border-radius: 999px; border: 0; background: #e9e9eb; cursor: pointer; transition: background .25s; flex: none; }
+@media (prefers-color-scheme: dark) { .switch { background: #39393d; } }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.3,1.4,.6,1); }
+.switch[aria-checked="true"] { background: var(--green); }
+.switch[aria-checked="true"]::after { transform: translateX(26px); }
+.job { max-width: 520px; margin: 34px auto 0; text-align: left; background: var(--card); border-radius: 20px; padding: 20px 22px; box-shadow: 0 0 0 1px var(--line); }
+.job .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.job .t { font-weight: 700; }
+.job .pc { color: var(--muted); font-weight: 600; }
+.job .bar { height: 6px; border-radius: 6px; background: var(--line); margin-top: 12px; overflow: hidden; }
+.job .bar b { display: block; height: 100%; width: 30%; background: var(--red); border-radius: 6px; }
+.job .note { margin-top: 10px; font-size: 14px; color: var(--muted); }
+.verdict { font-size: clamp(30px, 3.4vw, 44px); color: var(--accent); margin-top: 30px; min-height: 1.3em; transform: rotate(-2deg); }
+.flight { position: fixed; z-index: 60; top: 30%; left: -120px; width: 80px; height: 80px; fill: var(--red); pointer-events: none; opacity: 0; }
+.flight.go { animation: fly 1.8s cubic-bezier(.4,.1,.4,1) forwards; }
+@keyframes fly { 0% { opacity: 1; transform: translate(0, 40px) rotate(90deg); } 100% { opacity: 1; transform: translate(calc(100vw + 240px), -160px) rotate(80deg); } }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 90px; text-align: left; }
+.trio div { background: var(--bg-2); border-radius: 24px; padding: 30px; }
+.trio .big { font-size: 64px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; color: var(--red); }
+.trio h3 { margin: 14px 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+.trio p { margin: 0; color: var(--muted); font-size: 16px; }
+
+/* ================= 5. languages ================= */
+.babel { background: var(--bg-2); padding: 140px 0; text-align: center; overflow: hidden; }
+.babel .line { font-size: clamp(30px, 4.4vw, 60px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+.babel .word { display: block; height: 1.15em; font-size: clamp(64px, 12vw, 176px); font-weight: 900; letter-spacing: -0.065em; line-height: 1.15; color: var(--red); position: relative; overflow: hidden; margin: 8px 0 4px; }
+.babel .word span { display: block; transition: transform .55s cubic-bezier(.7,0,.2,1), opacity .55s; }
+.babel .word span.out { transform: translateY(-80%); opacity: 0; }
+.babel .word span.in { transform: translateY(80%); opacity: 0; }
+.babel .which { font-size: 28px; color: var(--muted); min-height: 1.3em; }
+.babel p.lede { font-size: 19px; color: var(--muted); max-width: 640px; margin: 40px auto 0; }
+
+/* ================= 6. download ================= */
+.get { position: relative; background: var(--red); color: #fff; padding: 140px 0; text-align: center; overflow: hidden; isolation: isolate; }
+.get::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(180deg, transparent 0 41px, rgba(255,255,255,.09) 41px 42px); }
+.get h2 { font-size: clamp(44px, 7vw, 100px); }
+.get .lede { font-size: 20px; opacity: .9; max-width: 620px; margin: 22px auto 0; }
+.stores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; max-width: 880px; margin: 60px auto 0; text-align: left; }
+.store { background: var(--card); color: var(--ink); border-radius: 28px; padding: 32px 30px; display: flex; flex-direction: column; position: relative; box-shadow: 0 40px 80px -40px rgba(60,0,0,.6); }
+.store.mine { box-shadow: 0 0 0 4px #fff, 0 40px 80px -40px rgba(60,0,0,.6); }
+.store .yours { position: absolute; top: -13px; left: 26px; font-size: 12px; font-weight: 800; letter-spacing: .06em; background: #fff; color: var(--red); padding: 4px 12px; border-radius: 999px; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.store.mine .yours { display: block; }
+.store svg.os { width: 34px; height: 34px; fill: var(--ink); }
+.store h3 { margin: 14px 0 2px; font-size: 26px; letter-spacing: -0.03em; }
+.store .req { color: var(--muted); font-size: 15px; margin: 0 0 16px; }
+.store ul { margin: 0 0 26px; padding-left: 20px; color: var(--muted); font-size: 15.5px; flex: 1; }
+.store li { margin-bottom: 6px; }
+.badge { align-self: flex-start; transition: transform .15s; }
+.badge:hover { transform: translateY(-2px); }
+.badge img { height: 56px; width: auto; }
+.soon { align-self: flex-start; display: inline-flex; align-items: center; height: 56px; padding: 0 22px; border-radius: 12px; border: 2px dashed var(--line); color: var(--muted); font-weight: 700; }
+.alt { margin: 14px 0 0; font-size: 14px; color: var(--muted); min-height: 1.4em; }
+.alt a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.get .model { margin-top: 34px; font-size: 15px; opacity: .85; }
+
+/* ================= 7. faq ================= */
+.faq-sec { padding: 130px 0 110px; }
+.faq { max-width: 820px; margin: 50px auto 0; }
+details { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; list-style: none; padding: 24px 0; font-weight: 700; font-size: 20px; display: flex; justify-content: space-between; gap: 16px; letter-spacing: -0.02em; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--red); font-size: 30px; font-weight: 300; line-height: .8; transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 0 0 24px; color: var(--muted); font-size: 17px; }
+details a { text-decoration: underline; text-underline-offset: 3px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 40px; color: var(--muted); font-size: 15px; }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
+footer .brand { color: var(--ink); }
+footer .brand svg { box-shadow: none; }
+footer .links { display: flex; gap: 24px; flex-wrap: wrap; }
+footer .links a { color: var(--muted); font-weight: 600; }
+footer .links a:hover { color: var(--ink); }
+
+/* ================= responsive ================= */
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; text-align: center; padding-top: 96px; gap: 10px; }
+  .hero p.sub { margin-left: auto; margin-right: auto; }
+  .hero .facts { justify-content: center; }
+  .recorder { width: min(420px, 100%); }
+  .scribble { right: 0; top: 6%; }
+  .how .grid { grid-template-columns: 1fr; }
+  .phone-col { display: none; }
+  .steps .step, .steps .step:first-child { min-height: 0; padding: 0 0 70px; opacity: 1; }
+  .step .m-shot { display: block; margin-top: 30px; height: 420px; overflow: hidden; border-radius: 36px 36px 0 0; border: 10px solid #1d1d1f; border-bottom: 0; max-width: 320px; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+  .step .m-shot img { width: 100%; height: auto; }
+  .trio, .stores { grid-template-columns: 1fr; }
+  .nav-right a:not(.get) { display: none; }
+}
+@media (max-width: 600px) {
+  .wrap { padding: 0 18px; }
+  .hero { padding-left: 18px; padding-right: 18px; }
+  .hero::before { background: repeating-linear-gradient(180deg, transparent 0 41px, rgba(255,255,255,.09) 41px 42px); }
+  .hero h1 { margin: 20px 0 18px; }
+  .scribble { display: none; }
+  .scribe .pin { padding-top: 76px; }
+  .scribe .sub { font-size: 16px; }
+  .sheet .para { grid-template-columns: 1fr; }
+  .sheet time { padding-top: .2em; }
+  .sheet { line-height: 1.55; }
+  .margin-note { position: static; margin-top: 8px; }
+  .toggle-row label { font-size: 18px; }
+  .how, .offline, .babel, .get, .faq-sec { padding-top: 96px; padding-bottom: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="#d32f2f"/>
+      <path fill="#fff" d="M54,30a9,9 0 0 1 9 9v16a9,9 0 0 1-18 0v-16a9,9 0 0 1 9-9z"/>
+      <path fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" d="M39,53a15,15 0 0 0 30 0M54,68v9M45,77h18"/>
+    </symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z"/></symbol>
+  </defs>
+</svg>
+
+<nav id="nav">
+  <div class="wrap">
+    <a href="#" class="brand" aria-label="Appunti, back to top"><svg aria-hidden="true"><use href="#mark"/></svg>Appunti</a>
+    <div class="nav-right">
+      <a href="#how">How it works</a>
+      <a href="#offline">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a class="get" href="#get">Download</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ 1. hero ============ -->
+<header class="hero" id="top">
+  <div>
+    <span class="eyebrow">Free for Android and iPhone</span>
+    <h1><span>Listen.</span><span class="soft">Appunti takes</span><span class="soft">the notes.</span></h1>
+    <p class="sub">It records your lectures and turns them into text right on your phone. No internet, no account, nothing uploaded.</p>
+    <div class="facts"><span>Works offline</span><span>25 languages</span><span>Open source</span></div>
+  </div>
+  <div class="recorder" id="recorder">
+    <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+    <div class="rec-time num" aria-hidden="true"><b></b><span id="rec-time">0:00</span></div>
+    <button class="big-rec" id="big-rec" aria-label="Record: try it with your voice"><span class="lbl">Record</span><span class="stop"></span></button>
+    <div class="scribble hand" aria-hidden="true">go on, say something
+      <svg viewBox="0 0 90 70"><path d="M70 4 C 60 30, 40 46, 12 56"/><path d="M12 56 L 26 46 M12 56 L 28 62"/></svg>
+    </div>
+    <p class="rec-note" id="rec-note" aria-live="polite"></p>
+  </div>
+  <div class="cue" aria-hidden="true">scroll</div>
+</header>
+
+<!-- ============ 2. sound becomes text ============ -->
+<section class="scribe" id="scribe" aria-labelledby="scribe-title">
+  <div class="pin">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <span class="kicker" id="scribe-kicker">0:00:02 · lecture</span>
+          <h2 id="scribe-title">This is a lecture.</h2>
+          <p class="sub" id="scribe-sub">Two minutes of it, the way your phone hears it. Scroll.</p>
+        </div>
+        <div class="langs" id="langs" role="group" aria-label="Language of the lecture"></div>
+      </div>
+      <div class="sheet" id="sheet"></div>
+      <div class="meter" aria-hidden="true"><b id="meter"></b></div>
+      <div class="meter-row" aria-hidden="true"><span id="meter-l">Waiting to transcribe</span><span class="num" id="meter-r">0%</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. how it works ============ -->
+<section class="how" id="how">
+  <div class="wrap">
+    <span class="kicker">How it works</span>
+    <h2>One button to record.<br>One to transcribe.</h2>
+    <div class="grid">
+      <div class="steps" id="steps">
+        <div class="step" data-shot="0">
+          <div class="n">1</div>
+          <h3>Record.</h3>
+          <p>Tap Record, put the phone near the lecturer and <b>lock the screen</b>. Three hours or more. A call pauses it, and what's recorded is safe even if the app gets closed.</p>
+          <div class="m-shot"><picture><source srcset="img/recording-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/recording-light.webp" alt="Appunti recording: 47 minutes so far" width="600" height="1304" loading="lazy"></picture></div>
+        </div>
+        <div class="step" data-shot="1">
+          <div class="n">2</div>
+          <h3>Transcribe.</h3>
+          <p>Tap Transcribe. The phone turns speech into text by itself, <b>with punctuation and without a connection</b>. Interrupted? It picks up where it stopped. Leave it on the charger: a long lecture takes a while.</p>
+          <div class="m-shot"><picture><source srcset="img/home-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/home-light.webp" alt="The lecture list: one transcribed, one waiting, one stopped at 42%" width="600" height="1304" loading="lazy"></picture></div>
+        </div>
+        <div class="step" data-shot="2">
+          <div class="n">3</div>
+          <h3>Read, fix, share.</h3>
+          <p>Every paragraph keeps its minute: <b>tap it to hear that moment again</b>. Fix a misheard name once and it's fixed in the whole lecture. Copy it, share it, save it as .txt or .srt.</p>
+          <div class="m-shot"><picture><source srcset="img/transcript-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/transcript-light.webp" alt="A transcribed lecture in paragraphs, each with its time" width="600" height="1304" loading="lazy"></picture></div>
+        </div>
+      </div>
+      <div class="phone-col" aria-hidden="true">
+        <div class="phone"><div class="screen" id="screen">
+          <picture class="on"><source srcset="img/recording-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/recording-light.webp" alt="" width="600" height="1304"></picture>
+          <picture><source srcset="img/home-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/home-light.webp" alt="" width="600" height="1304" loading="lazy"></picture>
+          <picture><source srcset="img/transcript-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/transcript-light.webp" alt="" width="600" height="1304" loading="lazy"></picture>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. airplane mode ============ -->
+<section class="offline" id="offline">
+  <div class="wrap">
+    <span class="kicker">Private by design</span>
+    <h2>Turn the internet off.<br>Appunti won't notice.</h2>
+    <p class="lede">The speech recognition lives on your phone. Your recordings and transcripts never leave it, unless you decide to share them.</p>
+    <div class="toggle-row">
+      <span class="plane" aria-hidden="true"><svg><use href="#plane"/></svg></span>
+      <label for="airplane" id="airplane-lbl">Airplane Mode</label>
+      <button class="switch" id="airplane" role="switch" aria-checked="false" aria-labelledby="airplane-lbl"></button>
+    </div>
+    <div class="job" aria-hidden="true">
+      <div class="row"><span class="t">Calculus 1 – Limits and continuity</span><span class="pc num" id="job-pc">30%</span></div>
+      <div class="bar"><b id="job-bar"></b></div>
+      <div class="note" id="job-note">Transcribing on this phone…</div>
+    </div>
+    <p class="verdict hand" id="verdict" aria-live="polite">Go ahead, flip the switch.</p>
+    <div class="trio">
+      <div><div class="big">0</div><h3>Bytes uploaded</h3><p>No servers in the middle. Not even ours.</p></div>
+      <div><div class="big">0</div><h3>Accounts, ads, trackers</h3><p>Open the app and press Record. That's the whole setup.</p></div>
+      <div><div class="big">€0</div><h3>Forever</h3><p>Free and open source under the Apache 2.0 license. Read the code on <a class="gh" href="#">GitHub</a>.</p></div>
+    </div>
+  </div>
+</section>
+<svg class="flight" id="flight" aria-hidden="true"><use href="#plane"/></svg>
+
+<!-- ============ 5. languages ============ -->
+<section class="babel" aria-label="Languages">
+  <div class="wrap">
+    <div class="line"><i>Appunti</i> is Italian for</div>
+    <div class="word" id="word" aria-hidden="true"><span>notes</span></div>
+    <div class="which hand" id="which" aria-hidden="true">English</div>
+    <p class="lede">And it understands 25 languages, from Italian, English, Spanish, French and German to Polish, Greek and Ukrainian. Punctuation included, no setting to change: it recognizes the language by itself.</p>
+  </div>
+</section>
+
+<!-- ============ 6. download ============ -->
+<section class="get" id="get">
+  <div class="wrap">
+    <h2>Your next lecture,<br>in writing.</h2>
+    <p class="lede">Free on both stores. No account to create.</p>
+    <div class="stores">
+      <div class="store" data-os="android">
+        <span class="yours">YOUR PHONE</span>
+        <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48 19.44 6.3a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
+        <h3>Android</h3>
+        <p class="req">Android 10 or later · 6 GB of RAM recommended</p>
+        <ul>
+          <li>Copies of audio and text in Documents/Appunti</li>
+          <li>Search across all your lectures</li>
+          <li>Optional AI summaries, with a server you choose</li>
+        </ul>
+        <a class="badge" id="play" href="#"><img src="img/google-play.png" alt="Get it on Google Play" width="564" height="168"></a>
+        <p class="alt">or get the APK from <a id="apk" href="#">GitHub</a></p>
+      </div>
+      <div class="store" data-os="ios">
+        <span class="yours">YOUR PHONE</span>
+        <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.2 1-4.1 2.5-1.8 3-.5 7.5 1.2 10 .8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8 1.5 0 1.9.8 3.2.8 1.4 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.6-4ZM14 5.2c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4Z"/></svg>
+        <h3>iPhone</h3>
+        <p class="req">iOS 17 or later</p>
+        <ul>
+          <li>Keeps recording with the screen locked</li>
+          <li>Audio and text in the Files app</li>
+          <li>Playback controls on the lock screen</li>
+        </ul>
+        <a class="badge" id="appstore" href="#"><img src="img/app-store.svg" alt="Download on the App Store" width="120" height="40"></a>
+        <span class="soon" id="soon" hidden>Coming soon to the App Store</span>
+        <p class="alt"></p>
+      </div>
+    </div>
+    <p class="model">On first launch the app downloads its speech model once (about 670 MB): use Wi-Fi.</p>
+  </div>
+</section>
+
+<!-- ============ 7. faq ============ -->
+<section class="faq-sec" id="faq">
+  <div class="wrap">
+    <div style="text-align:center"><span class="kicker">FAQ</span><h2>Fair questions.</h2></div>
+    <div class="faq">
+      <details><summary>Is it really free?</summary><p>Yes. No account, no subscription, no ads, no in-app purchases. Appunti is free and open source software: the code is on <a class="gh" href="#">GitHub</a>.</p></details>
+      <details><summary>Does it need the internet?</summary><p>Only once, to download the speech model (about 670 MB) on first launch. After that, recording and transcription work in airplane mode.</p></details>
+      <details><summary>Do my recordings go anywhere?</summary><p>No. They are recorded, transcribed and kept on your phone, and leave it only if you share them. On Android you can turn on AI summaries, which send a transcript to a server you set up yourself; they are off unless you configure them. The details are in the <a class="privacy" href="#">privacy policy</a>.</p></details>
+      <details><summary>How good is the transcription?</summary><p>Appunti uses Parakeet TDT 0.6B v3, an open speech model by NVIDIA, and adds punctuation. With the phone close to the lecturer it gets most of a lecture right. Names and technical terms can come out wrong: "Fix a word" corrects them in the whole lecture at once.</p></details>
+      <details><summary>How long does transcribing take?</summary><p>It depends on the phone, and a lecture of a couple of hours takes a while. Start it, leave the phone on the charger and come back later. If it stops, it continues from where it was.</p></details>
+      <details><summary>Can I transcribe audio from other apps?</summary><p>Yes. Import any audio file, like a voice memo or a recording a friend made of a lecture you missed. On Android you can also send it to Appunti from the Share menu.</p></details>
+      <details><summary>Which languages does it understand?</summary><p>Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian.</p></details>
+      <details><summary>Am I allowed to record a lecture?</summary><p>Rules depend on your university and country. Ask the lecturer first: most say yes, and it's the right thing to do.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a href="#" class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>Appunti</a>
+    <div class="links">
+      <a class="gh" href="#">Source code</a>
+      <a class="privacy" href="#">Privacy</a>
+      <a href="mailto:staff@512b.it">Contact</a>
+    </div>
+    <span>Free and open source · Apache 2.0</span>
+  </div>
+</footer>
+
+<script>
+/* ---------------- config ---------------- */
+// While APP_STORE is empty the iPhone card says "Coming soon": Apple's badge
+// may only link to an app that is live on the App Store.
+const PLAY = "https://play.google.com/store/apps/details?id=org.appunti.app";
+const APP_STORE = "";
+const REPO = "https://github.com/DangerBlack/appunti";
+
+const $ = id => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const clock = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
+
+$("play").href = PLAY;
+$("apk").href = REPO + "/releases/latest";
+document.querySelectorAll(".gh").forEach(a => a.href = REPO);
+document.querySelectorAll(".privacy").forEach(a => a.href = REPO + "/blob/main/docs/PRIVACY.md");
+if (APP_STORE) $("appstore").href = APP_STORE; else { $("appstore").hidden = true; $("soon").hidden = false; }
+
+(() => {   // highlight the store of the visitor's phone
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : "";
+  if (os) document.querySelector(`.store[data-os="${os}"]`).classList.add("mine");
+})();
+
+/* ---------------- nav ---------------- */
+const nav = $("nav"), hero = $("top");
+function navState() {
+  const y = scrollY + 32;
+  nav.classList.toggle("solid", y >= hero.offsetHeight);
+}
+
+/* ---------------- 1. the Record button: it really listens, locally ---------------- */
+const recorder = $("recorder"), rings = [...recorder.querySelectorAll(".ring")], note = $("rec-note");
+let rec = null;
+async function startRec() {
+  recorder.classList.add("recording", "used");
+  $("big-rec").setAttribute("aria-label", "Stop");
+  const t0 = performance.now();
+  let analyser = null, stream = null, ctx = null;
+  try {
+    // Only to move the rings with your voice: the audio is never stored or sent.
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    ctx = new AudioContext();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    note.textContent = "That's you. Nothing leaves this page.";
+  } catch { note.textContent = "Recording… (imagine a lecturer here)"; }
+  const data = new Uint8Array(512);
+  const lv = [0, 0, 0];
+  rec = { stream, ctx, raf: 0 };
+  (function loop(now) {
+    let level;
+    if (analyser) {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0; for (const v of data) sum += (v - 128) ** 2;
+      level = clamp(Math.sqrt(sum / data.length) / 28);
+    } else {
+      level = clamp(0.35 + 0.35 * Math.sin(now / 160) * Math.sin(now / 410) + Math.random() * 0.2);
+    }
+    lv[0] += (level - lv[0]) * 0.5; lv[1] += (lv[0] - lv[1]) * 0.18; lv[2] += (lv[1] - lv[2]) * 0.08;
+    rings.forEach((r, i) => { r.style.setProperty("--s", 1 + (i + 1) * 0.16 + lv[i] * (0.5 + i * 0.35)); r.style.setProperty("--o", 0.5 + lv[i] * 0.5); });
+    const s = (now - t0) / 1000;
+    $("rec-time").textContent = `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
+    rec.raf = requestAnimationFrame(loop);
+  })(t0);
+}
+function stopRec() {
+  cancelAnimationFrame(rec.raf);
+  rec.stream?.getTracks().forEach(t => t.stop());
+  rec.ctx?.close();
+  rec = null;
+  recorder.classList.remove("recording");
+  rings.forEach(r => { r.style.removeProperty("--s"); r.style.removeProperty("--o"); });
+  $("big-rec").setAttribute("aria-label", "Record: try it with your voice");
+  note.textContent = "Now watch it become text ↓";
+  setTimeout(() => scrollTo({ top: $("scribe").offsetTop + innerHeight * 0.25, behavior: reduced ? "auto" : "smooth" }), 500);
+}
+$("big-rec").onclick = () => rec ? stopRec() : startRec();
+// idle: the rings breathe
+if (!reduced) (function idle(now) {
+  if (!rec) rings.forEach((r, i) => { r.style.setProperty("--s", 1 + (i + 1) * 0.16 + Math.sin(now / 900 - i * 0.7) * 0.04); });
+  requestAnimationFrame(idle);
+})(0);
+
+/* ---------------- 2. every letter is a bar of the waveform; scrolling transcribes it ---------------- */
+const LECTURES = {
+  it: { name: "Italiano", ps: [
+    "Buongiorno a tutti. Oggi riprendiamo il limite di una funzione, che abbiamo introdotto la settimana scorsa, e vediamo come si collega alla continuità.",
+    "Diciamo che f di x tende a L se, per ogni epsilon positivo, esiste un delta tale che la distanza tra f di x e L è minore di epsilon.",
+    "Attenzione, questo all'esame lo chiedo: la funzione non deve per forza essere definita nel punto."] },
+  en: { name: "English", ps: [
+    "Good morning everyone. Today we go back to the limit of a function, which we introduced last week, and see how it relates to continuity.",
+    "We say that f of x tends to L if, for every positive epsilon, there is a delta such that the distance between f of x and L is less than epsilon.",
+    "Careful, this will be on the exam: the function does not have to be defined at the point."] },
+  es: { name: "Español", ps: [
+    "Buenos días a todos. Hoy volvemos al límite de una función, que vimos la semana pasada, y vemos cómo se relaciona con la continuidad.",
+    "Decimos que f de x tiende a L si, para todo épsilon positivo, existe un delta tal que la distancia entre f de x y L es menor que épsilon.",
+    "Cuidado, esto entra en el examen: la función no tiene por qué estar definida en el punto."] },
+  fr: { name: "Français", ps: [
+    "Bonjour à tous. Aujourd'hui, nous revenons sur la limite d'une fonction, vue la semaine dernière, et sur son lien avec la continuité.",
+    "On dit que f de x tend vers L si, pour tout epsilon positif, il existe un delta tel que la distance entre f de x et L soit inférieure à epsilon.",
+    "Attention, ce sera à l'examen : la fonction n'a pas besoin d'être définie au point."] },
+  de: { name: "Deutsch", ps: [
+    "Guten Morgen zusammen. Heute kommen wir auf den Grenzwert einer Funktion zurück, den wir letzte Woche eingeführt haben, und sehen, wie er mit der Stetigkeit zusammenhängt.",
+    "Wir sagen, f von x strebt gegen L, wenn es für jedes positive Epsilon ein Delta gibt, sodass der Abstand zwischen f von x und L kleiner als Epsilon ist.",
+    "Vorsicht, das kommt in der Prüfung: Die Funktion muss in dem Punkt nicht definiert sein."] },
+};
+const STAMPS = [2, 41, 83];
+const sheet = $("sheet");
+let chars = [], paras = [], shown = -1;
+let lang = (navigator.language || "en").slice(0, 2);
+if (!LECTURES[lang]) lang = "en";
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function build() {
+  const rand = rng(7);
+  sheet.innerHTML = ""; chars = []; paras = []; shown = -1;
+  LECTURES[lang].ps.forEach((text, pi) => {
+    const p = document.createElement("div"); p.className = "para";
+    const t = document.createElement("time"); t.textContent = clock(STAMPS[pi]);
+    const body = document.createElement("div"); body.lang = lang;
+    for (const [wi, word] of text.split(" ").entries()) {
+      if (wi) body.append(" ");
+      const loud = 0.45 + rand() * 0.55;     // each word has its own loudness, like speech
+      const w = document.createElement("span"); w.style.whiteSpace = "nowrap";
+      for (const ch of word) {
+        const c = document.createElement("span"); c.className = "c"; c.textContent = ch;
+        const shape = /[aeiouàèéìòùäöüyáíóú]/i.test(ch) ? 1 : /[.,:;'’]/.test(ch) ? 0.18 : 0.62;
+        c.style.setProperty("--a", (loud * shape * (0.7 + rand() * 0.3)).toFixed(3));
+        w.append(c); chars.push(c);
+      }
+      body.append(w);
+    }
+    p.append(t, body); sheet.append(p);
+    paras.push({ el: p, first: chars.length - text.replace(/ /g, "").length });
+  });
+  [...$("langs").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
+  scribeUpdate(true);
+}
+for (const [code, l] of Object.entries(LECTURES)) {
+  const b = document.createElement("button");
+  b.textContent = code.toUpperCase(); b.dataset.l = code; b.title = l.name; b.setAttribute("aria-label", l.name);
+  b.onclick = () => { lang = code; build(); };
+  $("langs").append(b);
+}
+
+const COPY = [
+  [0,    "Recorded · 0:02:05",        "This is a lecture.",            "Two minutes of it, the way your phone hears it. Scroll."],
+  [0.02, "Transcribing on the phone", "Appunti writes it down.",       "Without internet. With punctuation. While the phone is in your pocket."],
+  [1,    "Transcribed",               "Every word. With its minute.",  "Tap a time and you hear that moment again."],
+];
+let copyIdx = -1;
+function scribeUpdate(force) {
+  const sec = $("scribe");
+  const p = clamp((scrollY - sec.offsetTop) / (sec.offsetHeight - innerHeight));
+  const k = reduced ? (p > 0.05 ? 1 : 0) : clamp((p - 0.12) / 0.72);
+  const n = Math.round(k * chars.length);
+  if (n !== shown || force) {
+    const from = force ? 0 : Math.min(n, Math.max(shown, 0)), to = force ? chars.length : Math.max(n, shown);
+    for (let i = from; i < to; i++) chars[i].classList.toggle("on", i < n);
+    chars.forEach(c => c.classList.remove("cur"));
+    if (n > 0 && n < chars.length) chars[n - 1].classList.add("cur");
+    paras.forEach(pa => pa.el.classList.toggle("on", n > pa.first));
+    shown = n;
+  }
+  $("meter").style.width = (k * 100) + "%";
+  $("meter-r").textContent = Math.round(k * 100) + "%";
+  $("meter-l").textContent = k === 0 ? "Waiting to transcribe" : k < 1 ? "Transcribing, offline" : "Done. Nothing left the phone.";
+  const idx = k >= 1 ? 2 : k > 0 ? 1 : 0;
+  if (idx !== copyIdx) {
+    copyIdx = idx;
+    const [, kick, title, sub] = COPY[idx];
+    const t = $("scribe-title"), s = $("scribe-sub");
+    t.style.opacity = s.style.opacity = 0;
+    setTimeout(() => { $("scribe-kicker").textContent = kick; t.textContent = title; s.textContent = sub; t.style.opacity = s.style.opacity = 1; }, force ? 0 : 180);
+  }
+}
+
+/* ---------------- 3. the phone follows the steps ---------------- */
+const shots = [...$("screen").children];
+const stepObs = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  document.querySelectorAll(".step").forEach(s => s.classList.toggle("active", s === e.target));
+  shots.forEach((s, i) => s.classList.toggle("on", i === +e.target.dataset.shot));
+}), { rootMargin: "-45% 0px -45% 0px" });
+document.querySelectorAll(".step").forEach(s => stepObs.observe(s));
+
+/* ---------------- 4. airplane mode ---------------- */
+let job = 30, airplane = false;
+const sw = $("airplane");
+const VERDICTS = ["Still transcribing.", "Still recording, too.", "See? It never needed the internet."];
+sw.onclick = () => {
+  airplane = !airplane;
+  sw.setAttribute("aria-checked", String(airplane));
+  if (airplane) {
+    const f = $("flight"); f.classList.remove("go"); void f.getBBox(); if (!reduced) f.classList.add("go");
+    let i = 0; $("verdict").textContent = VERDICTS[0];
+    clearInterval(sw.t); sw.t = setInterval(() => { if (++i < VERDICTS.length) $("verdict").textContent = VERDICTS[i]; else clearInterval(sw.t); }, 1700);
+  } else { clearInterval(sw.t); $("verdict").textContent = "Off or on, it's all the same to Appunti."; }
+};
+setInterval(() => {
+  job = job >= 100 ? 12 : job + 1;
+  $("job-bar").style.width = job + "%";
+  $("job-pc").textContent = job + "%";
+  $("job-note").textContent = job >= 100 ? "Transcribed ✓" : airplane ? "Transcribing on this phone… (airplane mode on)" : "Transcribing on this phone…";
+}, 260);
+
+/* ---------------- 5. "notes" in many languages ---------------- */
+const NOTES = [["notes", "English"], ["apuntes", "Español"], ["notes", "Français"], ["Notizen", "Deutsch"],
+  ["apontamentos", "Português"], ["aantekeningen", "Nederlands"], ["notatki", "Polski"], ["poznámky", "Čeština"],
+  ["jegyzetek", "Magyar"], ["notițe", "Română"], ["σημειώσεις", "Ελληνικά"], ["anteckningar", "Svenska"],
+  ["muistiinpanot", "Suomi"], ["конспекты", "Русский"], ["appunti", "Italiano"]];
+const word = $("word"); let wi = 0;
+if (!reduced) setInterval(() => {
+  if (word.getBoundingClientRect().bottom < 0 || word.getBoundingClientRect().top > innerHeight) return;
+  wi = (wi + 1) % NOTES.length;
+  const old = word.firstElementChild, nu = document.createElement("span");
+  nu.textContent = NOTES[wi][0]; nu.className = "in"; word.append(nu);
+  old.style.position = "absolute"; old.style.inset = "0"; old.classList.add("out");
+  requestAnimationFrame(() => requestAnimationFrame(() => nu.classList.remove("in")));
+  setTimeout(() => old.remove(), 600);
+  $("which").textContent = NOTES[wi][1];
+}, 1500);
+
+/* ---------------- scroll ---------------- */
+let ticking = false;
+addEventListener("scroll", () => {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => { ticking = false; navState(); scribeUpdate(); });
+}, { passive: true });
+addEventListener("resize", () => { navState(); scribeUpdate(true); });
+build(); navState();
+</script>
+</body>
+</html>
