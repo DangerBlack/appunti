@@ -123,8 +123,8 @@ nav.solid .nav-right a.get { background: var(--red); color: #fff; }
 @keyframes bob { 50% { transform: translate(-50%, 6px); } }
 
 /* ================= 2. sound becomes text (scroll-driven) ================= */
-.scribe { position: relative; height: 340vh; background: var(--bg); }
-.scribe .pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 84px 0 34px; overflow: hidden; }
+.scribe { position: relative; background: var(--bg); }
+.scribe .pin { padding: 130px 0 120px; overflow: hidden; }
 .scribe .head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: clamp(18px, 3vh, 34px); }
 .kicker { font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
 h2 { font-size: clamp(36px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.05em; font-weight: 900; margin: 10px 0 0; }
@@ -154,7 +154,9 @@ h2 { font-size: clamp(36px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.05e
 .margin-note.on { opacity: 1; }
 .meter { margin-top: clamp(14px, 3vh, 30px); height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .meter b { display: block; height: 100%; width: 0; background: var(--red); }
-.meter-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+.meter-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+.replay { border: 0; background: none; color: var(--accent); font: 700 13px var(--sans); cursor: pointer; padding: 4px 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.replay.on { opacity: 1; pointer-events: auto; }
 
 /* ================= 3. how: sticky phone ================= */
 .how { background: var(--bg-2); padding: 130px 0 90px; }
@@ -203,7 +205,7 @@ h2 { font-size: clamp(36px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.05e
 .flight.go { animation: fly 1.8s cubic-bezier(.4,.1,.4,1) forwards; }
 @keyframes fly { 0% { opacity: 1; transform: translate(0, 40px) rotate(90deg); } 100% { opacity: 1; transform: translate(calc(100vw + 240px), -160px) rotate(80deg); } }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 90px; text-align: left; }
-.trio div { background: var(--bg-2); border-radius: 24px; padding: 30px; }
+.trio > div { background: var(--bg-2); border-radius: 24px; padding: 30px; }
 .trio .big { font-size: 64px; font-weight: 900; letter-spacing: -0.06em; line-height: 1; color: var(--red); }
 .trio h3 { margin: 14px 0 6px; font-size: 21px; letter-spacing: -0.02em; }
 .trio p { margin: 0; color: var(--muted); font-size: 16px; }
@@ -279,9 +281,17 @@ footer .links a:hover { color: var(--ink); }
   .wrap { padding: 0 18px; }
   .hero { padding-left: 18px; padding-right: 18px; }
   .hero::before { background: repeating-linear-gradient(180deg, transparent 0 41px, rgba(255,255,255,.09) 41px 42px); }
-  .hero h1 { margin: 20px 0 18px; }
+  .hero { padding-top: 84px; padding-bottom: 40px; min-height: 0; }
+  .hero h1 { margin: 18px 0 16px; font-size: clamp(46px, 13vw, 60px); }
+  .hero p.sub { font-size: 17px; margin-bottom: 20px; }
+  .hero .facts span { font-size: 13px; padding: 6px 12px; }
+  .recorder { width: min(300px, 86vw); margin-top: 6px; }
+  .cue { display: none; }
+  .scribe h2 { min-height: 2em; }
+  .trio > div { padding: 24px; }
+  .trio .big { font-size: 52px; }
   .scribble { display: none; }
-  .scribe .pin { padding-top: 76px; }
+  .scribe .pin { padding: 96px 0 90px; }
   .scribe .sub { font-size: 16px; }
   .sheet .para { grid-template-columns: 1fr; }
   .sheet time { padding-top: .2em; }
@@ -348,13 +358,13 @@ footer .links a:hover { color: var(--ink); }
         <div>
           <span class="kicker" id="scribe-kicker">0:00:02 · lecture</span>
           <h2 id="scribe-title">This is a lecture.</h2>
-          <p class="sub" id="scribe-sub">Two minutes of it, the way your phone hears it. Scroll.</p>
+          <p class="sub" id="scribe-sub">Two minutes of it, the way your phone hears it.</p>
         </div>
         <div class="langs" id="langs" role="group" aria-label="Language of the lecture"></div>
       </div>
       <div class="sheet" id="sheet"></div>
       <div class="meter" aria-hidden="true"><b id="meter"></b></div>
-      <div class="meter-row" aria-hidden="true"><span id="meter-l">Waiting to transcribe</span><span class="num" id="meter-r">0%</span></div>
+      <div class="meter-row"><span id="meter-l" aria-hidden="true">Waiting to transcribe</span><button class="replay" id="replay">↻ Transcribe again</button><span class="num" id="meter-r" aria-hidden="true">0%</span></div>
     </div>
   </div>
 </section>
@@ -575,7 +585,7 @@ function stopRec() {
   rings.forEach(r => { r.style.removeProperty("--s"); r.style.removeProperty("--o"); });
   $("big-rec").setAttribute("aria-label", "Record: try it with your voice");
   note.textContent = "Now watch it become text ↓";
-  setTimeout(() => scrollTo({ top: $("scribe").offsetTop + innerHeight * 0.25, behavior: reduced ? "auto" : "smooth" }), 500);
+  setTimeout(() => scrollTo({ top: $("scribe").offsetTop, behavior: reduced ? "auto" : "smooth" }), 500);
 }
 $("big-rec").onclick = () => rec ? stopRec() : startRec();
 // idle: the rings breathe
@@ -638,6 +648,7 @@ function build() {
   });
   [...$("langs").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
   scribeUpdate(true);
+  if (seen) play();
 }
 for (const [code, l] of Object.entries(LECTURES)) {
   const b = document.createElement("button");
@@ -647,15 +658,36 @@ for (const [code, l] of Object.entries(LECTURES)) {
 }
 
 const COPY = [
-  [0,    "Recorded · 0:02:05",        "This is a lecture.",            "Two minutes of it, the way your phone hears it. Scroll."],
+  [0,    "Recorded · 0:02:05",        "This is a lecture.",            "Two minutes of it, the way your phone hears it."],
   [0.02, "Transcribing on the phone", "Appunti writes it down.",       "Without internet. With punctuation. While the phone is in your pocket."],
   [1,    "Transcribed",               "Every word. With its minute.",  "Tap a time and you hear that moment again."],
 ];
 let copyIdx = -1;
+// It plays by itself when the section comes into view; the page scrolls normally.
+let prog = 0, playing = 0;
+const TRANSCRIBE_MS = 7000;
+function play() {
+  const id = ++playing;
+  prog = 0; scribeUpdate();
+  $("replay").classList.remove("on");
+  if (reduced) { prog = 1; scribeUpdate(); $("replay").classList.add("on"); return; }
+  let t0 = null;
+  setTimeout(() => requestAnimationFrame(function step(now) {   // a moment to look at the waveform first
+    if (id !== playing) return;
+    t0 ??= now;
+    prog = clamp((now - t0) / TRANSCRIBE_MS);
+    scribeUpdate();
+    if (prog < 1) requestAnimationFrame(step); else $("replay").classList.add("on");
+  }), 1200);
+}
+let seen = false;
+new IntersectionObserver(es => {
+  if (es[0].isIntersecting && !seen) { seen = true; play(); }
+}, { threshold: 0.5 }).observe($("sheet"));
+$("replay").onclick = play;
+
 function scribeUpdate(force) {
-  const sec = $("scribe");
-  const p = clamp((scrollY - sec.offsetTop) / (sec.offsetHeight - innerHeight));
-  const k = reduced ? (p > 0.05 ? 1 : 0) : clamp((p - 0.12) / 0.72);
+  const k = prog;
   const n = Math.round(k * chars.length);
   if (n !== shown || force) {
     const from = force ? 0 : Math.min(n, Math.max(shown, 0)), to = force ? chars.length : Math.max(n, shown);
@@ -728,9 +760,9 @@ if (!reduced) setInterval(() => {
 let ticking = false;
 addEventListener("scroll", () => {
   if (ticking) return; ticking = true;
-  requestAnimationFrame(() => { ticking = false; navState(); scribeUpdate(); });
+  requestAnimationFrame(() => { ticking = false; navState(); });
 }, { passive: true });
-addEventListener("resize", () => { navState(); scribeUpdate(true); });
+addEventListener("resize", navState);
 build(); navState();
 </script>
 </body>
