@@ -585,7 +585,11 @@ function stopRec() {
   rings.forEach(r => { r.style.removeProperty("--s"); r.style.removeProperty("--o"); });
   $("big-rec").setAttribute("aria-label", "Record: try it with your voice");
   note.textContent = "Now watch it become text ↓";
-  setTimeout(() => scrollTo({ top: $("scribe").offsetTop, behavior: reduced ? "auto" : "smooth" }), 500);
+  // Every recording gets its transcript: scroll down and transcribe again from the start.
+  setTimeout(() => {
+    scrollTo({ top: $("scribe").offsetTop, behavior: reduced ? "auto" : "smooth" });
+    seen = true; play();
+  }, 500);
 }
 $("big-rec").onclick = () => rec ? stopRec() : startRec();
 // idle: the rings breathe
