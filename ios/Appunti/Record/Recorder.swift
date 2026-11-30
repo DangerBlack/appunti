@@ -27,6 +27,8 @@ final class Recorder: ObservableObject {
     private var file: ExtAudioFileRef?
     /// Seconds of audio written so far.
     private var seconds: Double = 0
+    /// Format of the buffers the encoder expects (touched only on writeQueue).
+    private var clientFormat: AVAudioFormat?
     private let store = LectureStore.shared
     private let writeQueue = DispatchQueue(label: "recorder")
     private var observers: [NSObjectProtocol] = []
@@ -69,15 +71,16 @@ final class Recorder: ObservableObject {
             guard Self.isValid(format) else { throw NSError(domain: "Recorder", code: 1) }
             let url = store.dir(l.id).appendingPathComponent(LectureStore.recordingFile)
             store.update(l.id) { $0.audioFile = LectureStore.recordingFile }
-            file = try Self.createFile(url, client: format)
+            let f = try Self.createFile(url, client: format)
+            writeQueue.sync { file = f; clientFormat = format }
             seconds = 0
-            installTap(format)
+            try installTap()
             try engine.start()
             state = State(active: true, lectureId: l.id)
         } catch {
             NSLog("record start: \(error)")
             engine.inputNode.removeTap(onBus: 0)
-            writeQueue.sync { if let f = file { ExtAudioFileDispose(f) }; file = nil }
+            writeQueue.sync { if let f = file { ExtAudioFileDispose(f) }; file = nil; clientFormat = nil }
             store.delete(l.id)
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             state = State(error: "rec_error")
@@ -104,6 +107,7 @@ final class Recorder: ObservableObject {
         writeQueue.sync {
             if let f = file { ExtAudioFileDispose(f) }
             file = nil
+            clientFormat = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         let id = state.lectureId
@@ -170,22 +174,37 @@ final class Recorder: ObservableObject {
         return ref
     }
 
-    private func installTap(_ format: AVAudioFormat) {
-        engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            guard let self else { return }
-            let n = buffer.frameLength
-            var peak: Float = 0
-            if let d = buffer.floatChannelData?[0] {
-                for i in stride(from: 0, to: Int(n), by: 16) { peak = max(peak, abs(d[i])) }
-            }
-            self.writeQueue.sync {
-                guard let f = self.file else { return }
-                if ExtAudioFileWrite(f, n, buffer.audioBufferList) == noErr { self.seconds += Double(n) / format.sampleRate }
-            }
-            let ms = Int64(self.seconds * 1000)
-            DispatchQueue.main.async {
-                self.state.elapsedMs = ms
-                self.state.level = peak
+    /// Taps the microphone in the format it actually delivers (format: nil): forcing a format
+    /// that differs from the hardware's makes AVAudioEngine raise an exception. If the format
+    /// changes (other microphone, other sample rate) the encoder is told, and it resamples.
+    private func installTap() throws {
+        let input = engine.inputNode
+        input.removeTap(onBus: 0)
+        try ObjCTry.run {
+            input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
+                guard let self else { return }
+                let n = buffer.frameLength
+                let format = buffer.format
+                var peak: Float = 0
+                if let d = buffer.floatChannelData?[0] {
+                    for i in stride(from: 0, to: Int(n), by: 16) { peak = max(peak, abs(d[i])) }
+                }
+                self.writeQueue.sync {
+                    guard let f = self.file, format.sampleRate > 0 else { return }
+                    if self.clientFormat != format {
+                        var asbd = format.streamDescription.pointee
+                        guard ExtAudioFileSetProperty(f, kExtAudioFileProperty_ClientDataFormat,
+                                                      UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &asbd) == noErr
+                        else { return }
+                        self.clientFormat = format
+                    }
+                    if ExtAudioFileWrite(f, n, buffer.audioBufferList) == noErr { self.seconds += Double(n) / format.sampleRate }
+                }
+                let ms = Int64(self.seconds * 1000)
+                DispatchQueue.main.async {
+                    self.state.elapsedMs = ms
+                    self.state.level = peak
+                }
             }
         }
     }
@@ -197,17 +216,9 @@ final class Recorder: ObservableObject {
         engine.stop()
         do {
             try activateSession()
-            let format = engine.inputNode.outputFormat(forBus: 0)
-            guard Self.isValid(format) else { throw NSError(domain: "Recorder", code: 1) }
-            // The input format may have changed (other microphone): tell the encoder, which resamples.
-            var asbd = format.streamDescription.pointee
-            writeQueue.sync {
-                if let f = file {
-                    ExtAudioFileSetProperty(f, kExtAudioFileProperty_ClientDataFormat,
-                                            UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &asbd)
-                }
-            }
-            installTap(format)
+            guard Self.isValid(engine.inputNode.outputFormat(forBus: 0)) else { throw NSError(domain: "Recorder", code: 1) }
+            // The input format may have changed (other microphone): the tap tells the encoder.
+            try installTap()
             try engine.start()
             state.paused = false
         } catch {
