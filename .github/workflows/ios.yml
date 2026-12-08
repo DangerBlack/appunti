@@ -88,10 +88,18 @@ jobs:
             -only-testing:AppuntiTests CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Appunti|Test Case|TRANSCRIPT|\*\*" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/test.log"
 
+      # On the largest iPhone (6.9", 1320x2868): the size App Store Connect asks for.
       - name: Screenshots (Italian and English, light and dark)
         run: |
           cd ios
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          print(next((x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if "Pro Max" in x["name"]), ""))')
+          SIM=${SIM:-$(grep '^SIM=' "$GITHUB_ENV" | tail -1 | cut -d= -f2)}
           xcrun simctl boot "$SIM" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM" -b >/dev/null
+          xcrun simctl status_bar "$SIM" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           xcodebuild build-for-testing -project Appunti.xcodeproj -scheme Appunti -destination "id=$SIM" \
             CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\*" || true
           mkdir -p "$RUNNER_TEMP/screenshots"

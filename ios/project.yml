@@ -35,6 +35,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Appunti
         OTHER_LDFLAGS: ["-ObjC"]
         CODE_SIGN_ENTITLEMENTS: Appunti/Appunti.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Appunti/ObjC/Appunti-Bridging-Header.h
     info:
       path: Appunti/Info.plist
       properties:
